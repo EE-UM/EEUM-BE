@@ -1,0 +1,4 @@
+# 개선판(페이지네이션)에서 RPS 를 올려 DB 를 부하: 인덱스 끔 (run-noidx.sh) (MySQL cpus=2). 짧게 1회씩
+probedb-noidx-r50    WARMUP=30s DURATION=60s WEB_POST=1001000 WEB_RPS=50
+probedb-noidx-r100   WARMUP=30s DURATION=60s WEB_POST=1001000 WEB_RPS=100
+probedb-noidx-r200   WARMUP=30s DURATION=60s WEB_POST=1001000 WEB_RPS=200

@@ -65,4 +65,20 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
         LIMIT :limit
         """, nativeQuery = true)
     List<Long> findPendingAnnouncementIds(@Param("limit") int limit);
+
+    @Modifying
+    @Query(value = """
+                INSERT IGNORE INTO notification
+                (id, user_id, type, title, body, target_type, target_id, status, is_read, created_at)
+                VALUES
+                  (:id, :userId, :type, :title, :body, :targetType, :targetId, 'PENDING', false, :createdAt)
+        """, nativeQuery = true)
+    int insertIgnore(@Param("id") Long id,
+        @Param("userId") Long userId,
+        @Param("type") String type,
+        @Param("title") String title,
+        @Param("body") String body,
+        @Param("targetType") String targetType,
+        @Param("targetId") Long targetId,
+        @Param("createdAt") LocalDateTime createdAt);
 }

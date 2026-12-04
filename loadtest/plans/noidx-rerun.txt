@@ -1,0 +1,4 @@
+# 절전으로 무효가 된 대조군 재측정 (caffeinate 로 절전 방지)
+c1k-noidx-web-r5-1b   WEB_POST=1001000 WEB_RPS=5
+c1k-noidx-web-r5-3b   WEB_POST=1001000 WEB_RPS=5
+c1k-noidx-api-r10-1b  API_POST=1001000 API_RPS=10

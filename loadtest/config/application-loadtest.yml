@@ -1,0 +1,115 @@
+# 부하 실험 전용 설정 (loadtest 프로파일 단독). 운영 설정(application-prod.yml)은 읽지 않는다.
+# - 운영과 동일하게 맞춘 값: Hikari 10, OSIV off, show-sql off, ddl-auto validate, Flyway, 로그 레벨, http2, rate limit
+# - 외부 연동은 모두 더미이며 목적지는 127.0.0.1:9(discard)로 막아 실수로도 외부로 나가지 않게 한다.
+# - 비밀 값 없음. 커밋해도 된다.
+
+server:
+  http2:
+    enabled: true
+
+spring:
+  flyway:
+    enabled: true
+    baseline-version: 1
+    baseline-on-migrate: true
+    locations:
+      - classpath:db/migration
+  output:
+    ansi:
+      enabled: never
+  ai:
+    anthropic:
+      api-key: loadtest-dummy
+      base-url: http://127.0.0.1:9
+  application:
+    name: eeum-loadtest
+  data:
+    redis:
+      host: redis
+      port: 6379
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://mysql:3306/eeum?serverTimezone=Asia/Seoul&useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+    username: root
+    password: loadtest
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    database-platform: org.hibernate.dialect.MySQLDialect
+    open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+  mail:
+    host: 127.0.0.1
+    port: 9
+
+# 더미 메일 서버라 메일 헬스 체크가 항상 DOWN(503)이 되므로 끈다 (운영은 실제 SMTP 라 UP)
+management:
+  health:
+    mail:
+      enabled: false
+
+# FirebaseApp 은 기동 시 JSON 파싱만 한다. authorized_user 형식은 개인 키 없이 파싱된다.
+firebase:
+  credentials: '{"type":"authorized_user","client_id":"loadtest","client_secret":"loadtest","refresh_token":"loadtest"}'
+
+# AppleMusickit 은 토큰 발급 시점에만 키를 파싱한다 (실험 경로에서 호출 없음)
+apple-music:
+  key: loadtest-dummy
+  team-id: loadtest
+  key-id: loadtest
+  base-url: http://127.0.0.1:9
+  connect-timeout-ms: 1000
+  read-timeout-ms: 1000
+
+rate-limit:
+  guest-login:
+    capacity: 5
+    refill-per-second: 1.0
+  apple-music-search:
+    capacity: 5
+    refill-per-second: 1.0
+
+outbound-rate-limit:
+  capacity: 5
+  refill-per-second: 1.0
+
+gateway:
+  max-attempts: 3
+
+app:
+  redis-key-prefix: loadtest-
+  auth:
+    # HS256 실험용 키 (32바이트 이상). k6 로그인 시나리오에서 같은 키로 토큰을 만든다.
+    token-secret: loadtest-jwt-secret-0123456789-abcdefghijklmnopqrstuvwxyz
+    access-token-expiration-msec: 86400000
+    refresh-token-expiration-msec: 86400000
+  cors:
+    allowed-origins: http://localhost
+
+oauth:
+  kakao:
+    public-key-info: http://127.0.0.1:9
+  apple:
+    client-id: loadtest
+    public-key-info: http://127.0.0.1:9
+
+logging:
+  pattern:
+    level: "%5p [%X{traceId:-}]"
+  level:
+    root: info
+
+discord:
+  environment: loadtest
+  webhook-url: http://127.0.0.1:9
+  webhook-report-url: http://127.0.0.1:9
+  webhook-spam-url: http://127.0.0.1:9
+
+# client-id 를 비워 /admin/**, /w/** 를 막는다. /p/** 는 비로그인으로 열린다.
+admin:
+  kakao:
+    client-id: ""
+    client-secret: ""
+  allowed-kakao-ids: ""
