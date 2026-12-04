@@ -72,11 +72,12 @@ public class WebPostController {
     @GetMapping("/p/{postId}")
     public String post(@PathVariable("postId") Long postId,
         @RequestParam(value = "notice", required = false) String notice,
+        @RequestParam(value = "page", defaultValue = "1") int page,
         @AuthenticationPrincipal WebPrincipal viewer, Model model) {
         model.addAttribute("base", POST_BASE);
         model.addAttribute("viewer", viewer);
         model.addAttribute("post",
-            webPostService.read(postId, viewer == null ? null : viewer.getUserId()));
+            webPostService.read(postId, viewer == null ? null : viewer.getUserId(), page));
         model.addAttribute("notice", notice == null ? null : NOTICES.get(notice));
         model.addAttribute("loginNext", "/p/" + postId);
         model.addAttribute("commentForm", new WebCommentForm("", WebMusic.empty()));

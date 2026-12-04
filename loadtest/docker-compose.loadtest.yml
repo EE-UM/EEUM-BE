@@ -1,0 +1,65 @@
+# 부하 실험 로컬 환경. 실행: loadtest/README.md 참고
+# 운영 서버·DB·Redis 에 접속하지 않는다 (loadtest 프로파일 단독, 외부 연동 더미).
+name: eeum-loadtest
+
+services:
+  mysql:
+    image: mysql:8.4.8
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: loadtest
+      MYSQL_DATABASE: eeum
+    ports:
+      - "13306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ploadtest"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "16379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile   # 운영과 같은 Dockerfile (ENTRYPOINT: -Xmx128m -Xms64m)
+      args:
+        JAR_FILE: build/libs/EEUM-0.0.1-SNAPSHOT.jar
+    image: eeum:loadtest
+    container_name: eeum-loadtest-app
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: loadtest
+      CONTAINER_NAME: eeum-loadtest-app
+      # 운영 deploy-blue-green.sh 와 같은 OOM 옵션 + GC 로그 + GC 명시(운영 jcmd VM.flags 결과로 맞춘다)
+      JAVA_TOOL_OPTIONS: >-
+        -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/logs -XX:+ExitOnOutOfMemoryError
+        -XX:OnOutOfMemoryError=/oom-notify.sh
+        ${GC_OPTION:--XX:+UseG1GC}
+        -Xlog:gc*:file=/logs/gc-%p.log:time,uptime,level,tags
+    # 운영 t3.small(2 vCPU, 2GiB, 컨테이너 제한 없음)에 맞춘다
+    cpus: 2
+    mem_limit: 2g
+    ports:
+      - "18080:8080"
+    volumes:
+      - ./config/application-loadtest.yml:/config/application-loadtest.yml:ro
+      - ./logs:/logs
+
+volumes:
+  mysql-data:

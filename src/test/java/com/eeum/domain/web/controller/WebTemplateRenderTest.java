@@ -32,11 +32,16 @@ class WebTemplateRenderTest {
     private final TemplateEngine engine = templateEngine();
 
     private static WebPostView post(boolean completed) {
+        return post(completed, 1, false);
+    }
+
+    private static WebPostView post(boolean completed, int page, boolean hasMore) {
         return new WebPostView(1L, "비 오는 날 듣고 싶은 노래",
             "창밖에 비가 와요.\n<script>alert(1)</script> 같이 들을 노래 추천해 주세요.",
             "Rain", "Artist", null, "https://p/post.m4a", "창밖에 비가 와요.", completed,
             List.of(new WebCommentView("Song A", "Singer A", null, "https://p/a.m4a", "이 노래 어때요"),
-                new WebCommentView("Song B", null, null, null, null)));
+                new WebCommentView("Song B", null, null, null, null)),
+            page, hasMore);
     }
 
     private static WebPrincipal viewer(boolean onboarded) {
@@ -69,6 +74,22 @@ class WebTemplateRenderTest {
         assertThat(html).contains("href=\"../w/login?next=/p/1\"");
         assertThat(html).doesNotContain("comment-bar");
         write("post.html", html);
+    }
+
+    @Test
+    void 다음_페이지가_있으면_더_보기_링크를_보여준다() {
+        Map<String, Object> model = postModel(null, false);
+        model.put("post", post(false, 2, true));
+
+        String html = render("web/post", model);
+
+        assertThat(html).contains("href=\"?page=3\"");
+        assertThat(html).contains("href=\"?page=1\"");
+    }
+
+    @Test
+    void 한_페이지뿐이면_페이지_링크가_없다() {
+        assertThat(render("web/post", postModel(null, false))).doesNotContain("comment-pager");
     }
 
     @Test

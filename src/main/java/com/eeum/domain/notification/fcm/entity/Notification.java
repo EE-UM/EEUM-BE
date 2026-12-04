@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -15,6 +16,11 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 @Table(name = "notification",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uk_notification_user_type_target",
+            columnNames = {"userId", "type", "targetType", "targetId"})
+    },
     indexes = {
         @Index(name = "idx_user_id_created_at", columnList = "userId, createdAt"),
         @Index(name = "idx_user_id_is_read", columnList = "userId, isRead"),
