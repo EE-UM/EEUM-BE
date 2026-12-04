@@ -78,6 +78,11 @@
                 <p class="comment-content" th:if="${comment.content}" th:text="${comment.content}">댓글</p>
             </li>
         </ul>
+
+        <nav class="comment-pager" th:if="${post.page > 1 or post.hasMore}" aria-label="노래 댓글 페이지">
+            <a th:if="${post.page > 1}" th:href="|?page=${post.previousPage()}|">이전 노래</a>
+            <a th:if="${post.hasMore}" th:href="|?page=${post.nextPage()}|">노래 더 보기</a>
+        </nav>
     </section>
 </main>
 

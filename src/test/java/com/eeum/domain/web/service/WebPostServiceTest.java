@@ -1,21 +1,29 @@
 package com.eeum.domain.web.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.eeum.domain.comment.entity.Comment;
+import com.eeum.domain.comment.repository.CommentRepository;
 import com.eeum.domain.posts.dto.response.ShowRandomStoryOnShakeResponse;
+import com.eeum.domain.posts.entity.Album;
 import com.eeum.domain.posts.entity.Posts;
+import com.eeum.domain.posts.exception.PostsNotFoundException;
 import com.eeum.domain.posts.repository.PostsRandomShakeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
 import com.eeum.domain.posts.service.PostsService;
+import com.eeum.domain.web.dto.WebPostView;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,6 +39,8 @@ class WebPostServiceTest {
     private PostsRandomShakeRepository postsRandomShakeRepository;
     @Mock
     private PostsRepository postsRepository;
+    @Mock
+    private CommentRepository commentRepository;
     @InjectMocks
     private WebPostService webPostService;
 
@@ -67,14 +77,64 @@ class WebPostServiceTest {
     }
 
     @Test
-    void 로그인한_방문자_기준으로_읽고_완료_여부를_담는다() {
-        given(postsService.read(7L, 1L)).willReturn(new com.eeum.domain.posts.dto.response.PostsReadResponse(
-            3L, 1L, "제목", "본문", "닉", "곡", "가수", null, null, java.time.LocalDateTime.now(), false,
-            List.of()));
-        Posts post = mock(Posts.class);
-        given(post.getIsCompleted()).willReturn(true);
+    void 첫_페이지는_댓글을_한_개_더_읽어_다음_페이지_유무를_판단한다() {
+        Posts post = post(true);
         given(postsRepository.findById(1L)).willReturn(Optional.of(post));
+        given(commentRepository.findPageByPostsId(1L, 7L, WebPostService.COMMENT_PAGE_SIZE + 1, 0))
+            .willReturn(comments(WebPostService.COMMENT_PAGE_SIZE + 1));
 
-        assertThat(webPostService.read(1L, 7L).completed()).isTrue();
+        WebPostView view = webPostService.read(1L, 7L, 1);
+
+        assertThat(view.comments()).hasSize(WebPostService.COMMENT_PAGE_SIZE);
+        assertThat(view.hasMore()).isTrue();
+        assertThat(view.completed()).isTrue();
+        verifyNoInteractions(postsService);
+    }
+
+    @Test
+    void 페이지_번호로_오프셋을_계산하고_마지막_페이지면_더_보기가_없다() {
+        given(postsRepository.findById(1L)).willReturn(Optional.of(post(false)));
+        given(commentRepository.findPageByPostsId(1L, null, WebPostService.COMMENT_PAGE_SIZE + 1,
+            WebPostService.COMMENT_PAGE_SIZE * 2))
+            .willReturn(comments(3));
+
+        WebPostView view = webPostService.read(1L, null, 3);
+
+        assertThat(view.comments()).hasSize(3);
+        assertThat(view.hasMore()).isFalse();
+        assertThat(view.page()).isEqualTo(3);
+    }
+
+    @Test
+    void 페이지가_1보다_작으면_첫_페이지로_본다() {
+        given(postsRepository.findById(1L)).willReturn(Optional.of(post(false)));
+        given(commentRepository.findPageByPostsId(1L, null, WebPostService.COMMENT_PAGE_SIZE + 1, 0))
+            .willReturn(List.of());
+
+        assertThat(webPostService.read(1L, null, 0).page()).isEqualTo(1);
+    }
+
+    @Test
+    void 게시글이_없으면_예외를_던진다() {
+        given(postsRepository.findById(1L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> webPostService.read(1L, null, 1))
+            .isInstanceOf(PostsNotFoundException.class);
+        verifyNoInteractions(commentRepository);
+    }
+
+    private static Posts post(boolean completed) {
+        Posts post = Posts.of("제목", "본문", Album.of("앨범", "곡", "가수", null, null), 3L);
+        if (completed) {
+            post.updateIsCompleted();
+        }
+        return post;
+    }
+
+    private static List<Comment> comments(int count) {
+        return IntStream.range(0, count)
+            .mapToObj(i -> Comment.of("댓글" + i, 1L, 9L, "u",
+                com.eeum.domain.comment.entity.Album.of("앨범", "노래" + i, "가수", null, null)))
+            .toList();
     }
 }

@@ -1,0 +1,1 @@
+base-web-n2000-r5-2b   WEB_POST=1002000 WEB_RPS=5

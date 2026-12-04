@@ -1,7 +1,10 @@
 package com.eeum.domain.web.dto;
 
 import com.eeum.domain.comment.dto.response.CommentResponse;
+import com.eeum.domain.comment.entity.Comment;
 import com.eeum.domain.posts.dto.response.PostsReadResponse;
+import com.eeum.domain.posts.entity.Album;
+import com.eeum.domain.posts.entity.Posts;
 import java.util.List;
 
 /**
@@ -17,7 +20,9 @@ public record WebPostView(
     String previewUrl,
     String description,
     boolean completed,
-    List<WebCommentView> comments
+    List<WebCommentView> comments,
+    int page,
+    boolean hasMore
 ) {
 
     static final int DESCRIPTION_MAX_LENGTH = 100;
@@ -39,8 +44,39 @@ public record WebPostView(
             post.appleMusicUrl(),
             describe(post.content(), post.songName(), post.artistName()),
             completed,
-            comments
+            comments,
+            1,
+            false
         );
+    }
+
+    /**
+     * 공개 웹 게시글 페이지용. 댓글은 한 페이지 분량만 담고, 다음 페이지가 있으면 hasMore 로 알린다.
+     */
+    public static WebPostView of(Posts post, List<Comment> comments, int page, boolean hasMore) {
+        Album album = post.getAlbum();
+        return new WebPostView(
+            post.getId(),
+            post.getTitle(),
+            post.getContent(),
+            album.getSongName(),
+            album.getArtistName(),
+            upscaleArtwork(album.getArtworkUrl()),
+            album.getAppleMusicUrl(),
+            describe(post.getContent(), album.getSongName(), album.getArtistName()),
+            Boolean.TRUE.equals(post.getIsCompleted()),
+            comments.stream().map(WebCommentView::from).toList(),
+            page,
+            hasMore
+        );
+    }
+
+    public int nextPage() {
+        return page + 1;
+    }
+
+    public int previousPage() {
+        return page - 1;
     }
 
     /**
@@ -75,6 +111,12 @@ public record WebPostView(
         static WebCommentView from(CommentResponse comment) {
             return new WebCommentView(comment.songName(), comment.artistName(),
                 comment.artworkUrl(), comment.appleMusicUrl(), comment.content());
+        }
+
+        static WebCommentView from(Comment comment) {
+            var album = comment.getAlbum();
+            return new WebCommentView(album.getSongName(), album.getArtistName(),
+                album.getArtworkUrl(), album.getAppleMusicUrl(), comment.getContent());
         }
     }
 }

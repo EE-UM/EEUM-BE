@@ -1,0 +1,7 @@
+# 대조군: comments 의 post_id 인덱스 2개를 INVISIBLE 로 끈 상태 (run-noidx.sh 가 전환). 각 3회
+c1k-noidx-web-r5-1   WEB_POST=1001000 WEB_RPS=5
+c1k-noidx-web-r5-2   WEB_POST=1001000 WEB_RPS=5
+c1k-noidx-web-r5-3   WEB_POST=1001000 WEB_RPS=5
+c1k-noidx-api-r10-1  API_POST=1001000 API_RPS=10
+c1k-noidx-api-r10-2  API_POST=1001000 API_RPS=10
+c1k-noidx-api-r10-3  API_POST=1001000 API_RPS=10

@@ -1036,3 +1036,16 @@ body.sheet-open {
 .message .nav-pill {
     margin-top: 12px;
 }
+
+.comment-pager {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    padding: 20px 0 8px;
+}
+
+.comment-pager a {
+    color: inherit;
+    font-size: 14px;
+    text-decoration: underline;
+}

@@ -1,0 +1,3 @@
+# 개선판 100 RPS 확정 (축소: 워밍업 1m + 측정 2m, 2회). 인덱스 켬
+db100-idx-1   WARMUP=1m DURATION=2m WEB_POST=1001000 WEB_RPS=100
+db100-idx-2   WARMUP=1m DURATION=2m WEB_POST=1001000 WEB_RPS=100
