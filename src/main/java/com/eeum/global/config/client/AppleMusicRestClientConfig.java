@@ -1,5 +1,6 @@
 package com.eeum.global.config.client;
 
+import com.eeum.global.client.IdempotentRetryInterceptor;
 import com.eeum.global.ratelimit.TokenBucketRateLimiter;
 import com.eeum.global.ratelimit.outbound.OutboundRateLimitInterceptor;
 import com.eeum.global.ratelimit.outbound.RetryAfterInterceptor;
@@ -11,6 +12,9 @@ import org.springframework.web.client.RestClient;
 
 @Configuration
 public class AppleMusicRestClientConfig {
+
+  // 운영 로그상 타임아웃 직후 같은 요청이 성공한 사례 근거. 늘리면 최악 응답 시간이 (n+1) × read timeout 으로 커진다.
+  private static final int MAX_TIMEOUT_RETRIES = 1;
 
   @Bean
   public RestClient appleMusicClient(
@@ -31,6 +35,7 @@ public class AppleMusicRestClientConfig {
     return RestClient.builder()
         .baseUrl(baseUrl)
         .requestFactory(factory)
+        .requestInterceptor(new IdempotentRetryInterceptor(MAX_TIMEOUT_RETRIES))
         .requestInterceptor(new OutboundRateLimitInterceptor(outboundLimiter))
         .requestInterceptor(new RetryAfterInterceptor(outboundLimiter, maxAttempts))
         .build();

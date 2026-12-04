@@ -3,6 +3,7 @@ package com.eeum.global.support.error;
 import com.eeum.domain.comment.exception.AlreadyFinishedPostException;
 import com.eeum.domain.comment.exception.DuplicateMusicException;
 import com.eeum.global.support.error.exception.CoreApiException;
+import com.eeum.global.support.error.exception.ExternalApiTimeoutException;
 import com.eeum.global.support.error.exception.OutboundRateLimitException;
 import com.eeum.global.support.response.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -74,6 +75,16 @@ public class ApiControllerAdvice {
   ) {
 
     return toResponse(ErrorType.RETRY_AFTER);
+  }
+
+  @ExceptionHandler(ExternalApiTimeoutException.class)
+  public ResponseEntity<ApiResponse<?>> handleExternalApiTimeoutException(
+      ExternalApiTimeoutException e, HttpServletRequest request
+  ) {
+    log.warn("ExternalApiTimeoutException - uri: {}, message: {}, cause: {}",
+        request.getRequestURI(), e.getMessage(), String.valueOf(e.getCause()));
+
+    return toResponse(ErrorType.EXTERNAL_API_TIMEOUT);
   }
 
   @ExceptionHandler(AlreadyFinishedPostException.class)

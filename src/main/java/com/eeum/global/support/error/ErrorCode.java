@@ -14,7 +14,8 @@ public enum ErrorCode {
   VALIDATION_ERROR_422,  // 422: 유효성 검사 실패
   POST_409,
   DUPLICATED_MUSIC_400,
-  RETRY_AFTER_429;
+  RETRY_AFTER_429,
+  EXTERNAL_API_TIMEOUT_504;   // 504: 외부 API 응답 지연
 
 
   private String message;

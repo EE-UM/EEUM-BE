@@ -2,12 +2,15 @@ package com.eeum.domain.posts.gateway;
 
 import com.eeum.domain.posts.dto.response.AlbumSearchResponse;
 import com.eeum.domain.posts.entity.DeveloperToken;
+import com.eeum.global.support.error.exception.ExternalApiTimeoutException;
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.Collection;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
@@ -46,9 +49,23 @@ public class AppleMusicSearchGateway implements MusicSearchGateway {
                 e.getStatusCode(), term, e.getResponseBodyAsString(), e);
 
             throw e;
+        } catch (ResourceAccessException e) {
+            if (isTimeout(e)) {
+                throw new ExternalApiTimeoutException("Apple Music API timeout", e);
+            }
+            throw e;
         }
 
         return getSearchResponses(types, response);
+    }
+
+    private boolean isTimeout(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SocketTimeoutException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private @Nullable String callAppleMusic(String term, String types, String limit,
