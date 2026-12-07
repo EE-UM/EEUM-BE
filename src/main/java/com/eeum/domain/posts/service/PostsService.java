@@ -20,6 +20,7 @@ import com.eeum.domain.posts.dto.response.GetLikedPostsWithSizeResponse;
 import com.eeum.domain.posts.dto.response.GetMyPostResponse;
 import com.eeum.domain.posts.dto.response.GetMyPostsResponse;
 import com.eeum.domain.posts.dto.response.PostsReadInfiniteScrollResponse;
+import com.eeum.domain.posts.dto.response.PostsCountResponse;
 import com.eeum.domain.posts.dto.response.PostsReadResponse;
 import com.eeum.domain.posts.dto.response.ShowRandomStoryOnShakeResponse;
 import com.eeum.domain.posts.dto.response.UpdatePostResponse;
@@ -190,6 +191,10 @@ public class PostsService {
     public List<PostsReadInfiniteScrollResponse> readAllInfiniteScrollDone(Long pageSize,
         Long lastPostId, Long currentUserId) {
         return readAllInfiniteScrollPostsIdsDone(lastPostId, pageSize, currentUserId);
+    }
+
+    public PostsCountResponse countPosts() {
+        return PostsCountResponse.of(postsRepository.count());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

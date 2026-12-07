@@ -14,6 +14,7 @@ import com.eeum.domain.notification.publisher.SpamFilterPublisher;
 import com.eeum.domain.posts.dto.request.CreatePostRequest;
 import com.eeum.domain.posts.dto.response.CompletePostResponse;
 import com.eeum.domain.posts.dto.response.CreatePostResponse;
+import com.eeum.domain.posts.dto.response.PostsCountResponse;
 import com.eeum.domain.posts.dto.response.PostsReadResponse;
 import com.eeum.domain.posts.entity.Album;
 import com.eeum.domain.posts.entity.CompletionType;
@@ -224,5 +225,15 @@ class PostsServiceTest {
             .isInstanceOf(IllegalArgumentException.class);
 
         verify(postsDeletionService, never()).softDelete(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("게시글 수 조회 시 진행중/완료 구분 없이 전체 게시글 수를 반환한다")
+    void countPosts() {
+        given(postsRepository.count()).willReturn(42L);
+
+        PostsCountResponse response = postsService.countPosts();
+
+        assertThat(response.count()).isEqualTo(42L);
     }
 }

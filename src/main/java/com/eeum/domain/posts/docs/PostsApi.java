@@ -7,6 +7,7 @@ import com.eeum.domain.posts.dto.response.CreatePostResponse;
 import com.eeum.domain.posts.dto.response.GetCommentedPostsWithSizeResponse;
 import com.eeum.domain.posts.dto.response.GetLikedPostsWithSizeResponse;
 import com.eeum.domain.posts.dto.response.GetMyPostsResponse;
+import com.eeum.domain.posts.dto.response.PostsCountResponse;
 import com.eeum.domain.posts.dto.response.PostsReadInfiniteScrollResponse;
 import com.eeum.domain.posts.dto.response.PostsReadResponse;
 import com.eeum.domain.posts.dto.response.ShowRandomStoryOnShakeResponse;
@@ -50,6 +51,9 @@ public interface PostsApi {
         @RequestParam("pageSize") Long pageSize,
         @RequestParam(value = "lastPostId", required = false) Long lastPostId
     );
+
+    @Operation(summary = "플레이리스트(게시글) 수 조회", description = "진행중/완료 구분 없이 삭제되지 않은 전체 플레이리스트(게시글) 수를 조회합니다.")
+    ApiResponse<PostsCountResponse> countPosts();
 
     @Operation(summary = "플레이리스트 삭제", description = "내가 작성한 플레이리스트(게시글)을 삭제합니다.")
     ApiResponse<String> delete(

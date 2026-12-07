@@ -69,6 +69,12 @@ public enum ErrorType {
       429,
       ErrorCode.RETRY_AFTER_429,
       "You have exceeded the request limit. Please try again later."
+  ),
+
+  EXTERNAL_API_TIMEOUT(
+      504,
+      ErrorCode.EXTERNAL_API_TIMEOUT_504,
+      "The external service did not respond in time. Please try again later."
   );
 
   private final int statusCode;

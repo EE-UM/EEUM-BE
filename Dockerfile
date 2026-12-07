@@ -8,4 +8,4 @@ RUN chmod +x /oom-notify.sh
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-Xmx128m", "-Xms64m", "-jar", "/app.jar"]
+ENTRYPOINT ["java", "-Xmx128m", "-Xms64m", "-Dhttp.keepAlive.time.server=5", "-jar", "/app.jar"]

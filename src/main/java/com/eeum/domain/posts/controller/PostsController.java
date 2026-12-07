@@ -8,6 +8,7 @@ import com.eeum.domain.posts.dto.response.CreatePostResponse;
 import com.eeum.domain.posts.dto.response.GetCommentedPostsWithSizeResponse;
 import com.eeum.domain.posts.dto.response.GetLikedPostsWithSizeResponse;
 import com.eeum.domain.posts.dto.response.GetMyPostsResponse;
+import com.eeum.domain.posts.dto.response.PostsCountResponse;
 import com.eeum.domain.posts.dto.response.PostsReadInfiniteScrollResponse;
 import com.eeum.domain.posts.dto.response.PostsReadResponse;
 import com.eeum.domain.posts.dto.response.ShowRandomStoryOnShakeResponse;
@@ -75,6 +76,11 @@ public class PostsController implements PostsApi {
         Long currentUserId = userPrincipal != null ? userPrincipal.getId() : null;
         return ApiResponse.success(
             postsService.readAllInfiniteScrollDone(pageSize, lastPostId, currentUserId));
+    }
+
+    @GetMapping("/count")
+    public ApiResponse<PostsCountResponse> countPosts() {
+        return ApiResponse.success(postsService.countPosts());
     }
 
     @DeleteMapping("/{postId}")
