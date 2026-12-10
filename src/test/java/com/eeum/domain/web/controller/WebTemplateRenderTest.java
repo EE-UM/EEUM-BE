@@ -36,9 +36,13 @@ class WebTemplateRenderTest {
     }
 
     private static WebPostView post(boolean completed, int page, boolean hasMore) {
+        return post(completed, false, page, hasMore);
+    }
+
+    private static WebPostView post(boolean completed, boolean mine, int page, boolean hasMore) {
         return new WebPostView(1L, "비 오는 날 듣고 싶은 노래",
             "창밖에 비가 와요.\n<script>alert(1)</script> 같이 들을 노래 추천해 주세요.",
-            "Rain", "Artist", null, "https://p/post.m4a", "창밖에 비가 와요.", completed,
+            "Rain", "Artist", null, "https://p/post.m4a", "창밖에 비가 와요.", completed, mine,
             List.of(new WebCommentView("Song A", "Singer A", null, "https://p/a.m4a", "이 노래 어때요"),
                 new WebCommentView("Song B", null, null, null, null)),
             page, hasMore);
@@ -109,6 +113,27 @@ class WebTemplateRenderTest {
 
         assertThat(html).contains("플레이리스트가 완성된 사연이에요.");
         assertThat(html).doesNotContain("comment-bar");
+    }
+
+    @Test
+    void 본인_사연이면_완성_버튼을_보여준다() throws IOException {
+        Map<String, Object> model = postModel(viewer(true), false);
+        model.put("post", post(false, true, 1, false));
+
+        String html = render("web/post", model);
+
+        assertThat(html).contains("action=\"../w/p/1/complete\"");
+        assertThat(html).contains("플레이리스트 완성하기");
+        write("post-mine.html", html);
+    }
+
+    @Test
+    void 남의_사연이나_완성된_사연에는_완성_버튼이_없다() {
+        assertThat(render("web/post", postModel(viewer(true), false))).doesNotContain("complete-form");
+
+        Map<String, Object> model = postModel(viewer(true), true);
+        model.put("post", post(true, true, 1, false));
+        assertThat(render("web/post", model)).doesNotContain("complete-form");
     }
 
     @Test

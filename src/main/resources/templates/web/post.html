@@ -33,6 +33,12 @@
     <h1 class="post-title" th:text="${post.title}">사연 제목</h1>
     <p class="post-content" th:text="${post.content}">사연 본문</p>
 
+    <form class="complete-form" method="post" th:if="${post.mine and !post.completed}"
+          th:action="|${base}w/p/${post.postId}/complete|"
+          data-confirm="플레이리스트를 완성할까요? 완성하면 더 이상 노래를 받을 수 없어요.">
+        <button type="submit" class="complete-button">플레이리스트 완성하기</button>
+    </form>
+
     <button type="button" class="view-toggle" data-view-toggle th:unless="${#lists.isEmpty(post.comments)}">
         <img class="when-grid" th:src="|${base}web/img/list.png|" width="20" height="20" alt="">
         <img class="when-list" th:src="|${base}web/img/musicbox.png|" width="20" height="20" alt="">

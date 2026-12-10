@@ -139,6 +139,13 @@
     const viewToggle = document.querySelector("[data-view-toggle]");
     if (viewToggle) viewToggle.dataset.mode = "grid";
 
+    // ── 되돌릴 수 없는 동작(사연 완성) 확인 ──
+    document.querySelectorAll("form[data-confirm]").forEach((form) => {
+        form.addEventListener("submit", (event) => {
+            if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+        });
+    });
+
     // ── 댓글 입력: 줄 수에 맞춰 높이 조절 ──
     document.querySelectorAll(".comment-row textarea").forEach((textarea) => {
         const resize = () => {

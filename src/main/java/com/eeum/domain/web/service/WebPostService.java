@@ -55,7 +55,15 @@ public class WebPostService {
             COMMENT_PAGE_SIZE + 1, (safePage - 1) * COMMENT_PAGE_SIZE);
         boolean hasMore = comments.size() > COMMENT_PAGE_SIZE;
         List<Comment> visible = hasMore ? comments.subList(0, COMMENT_PAGE_SIZE) : comments;
-        return WebPostView.of(post, visible, safePage, hasMore);
+        return WebPostView.of(post, visible, safePage, hasMore, viewerId);
+    }
+
+    /**
+     * 본인 사연을 직접 완성(마감)한다. 앱의 PATCH /posts/{postId}/complete 와 같은 로직이며, 본인 글이 아니면
+     * IllegalArgumentException 을 던진다.
+     */
+    public void complete(Long userId, Long postId) {
+        postsService.completePost(userId, postId);
     }
 
     public Long write(Long userId, CreatePostRequest request) {

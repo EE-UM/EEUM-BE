@@ -206,6 +206,8 @@ public class PostsService {
                 () -> new IllegalArgumentException("Can't find a post written by the userId."));
 
         posts.updateIsCompleted();
+        // 완성된 사연은 더 이상 노래를 받지 않으므로 흔들기·웹 랜덤 풀에서 뺀다
+        removeFromRandomPoolAfterCommit(posts.getId());
 
         return CompletePostResponse.of(posts.getId(), posts.getUserId(), posts.getIsCompleted());
     }
@@ -228,6 +230,16 @@ public class PostsService {
             .map(GetCommentedPostsResponse::from)
             .toList();
         return new GetCommentedPostsWithSizeResponse(postsSize, getCommentedPostsResponses);
+    }
+
+    private void removeFromRandomPoolAfterCommit(Long postId) {
+        TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    postsRandomShakeRepository.removeCandidate(String.valueOf(postId));
+                }
+            });
     }
 
     private void publishSpamFilter(Posts posts) {
