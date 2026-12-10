@@ -32,21 +32,22 @@ public class AppleMusicSearchGateway implements MusicSearchGateway {
     }
 
     @Override
-    public Collection<AlbumSearchResponse> search(String term, String types, String limit) {
+    public Collection<AlbumSearchResponse> search(String term, String types, String limit,
+        int offset) {
         DeveloperToken token = developerTokenProvider.getToken();
 
         String response;
 
         try {
-            response = callAppleMusic(term, types, limit, token);
+            response = callAppleMusic(term, types, limit, offset, token);
         } catch (RestClientResponseException e) {
             if (e.getStatusCode() == HttpStatus.UNAUTHORIZED) {
                 developerTokenProvider.evictToken();
             }
 
             log.error(
-                "[AppleMusicSearchGateway.search] Apple Music API error. status={}, term={}, body={}",
-                e.getStatusCode(), term, e.getResponseBodyAsString(), e);
+                "[AppleMusicSearchGateway.search] Apple Music API error. status={}, term={}, offset={}, body={}",
+                e.getStatusCode(), term, offset, e.getResponseBodyAsString(), e);
 
             throw e;
         } catch (ResourceAccessException e) {
@@ -68,15 +69,20 @@ public class AppleMusicSearchGateway implements MusicSearchGateway {
         return false;
     }
 
-    private @Nullable String callAppleMusic(String term, String types, String limit,
+    private @Nullable String callAppleMusic(String term, String types, String limit, int offset,
         DeveloperToken token) {
         return appleMusicClient.get()
-            .uri(uriBuilder -> uriBuilder
-                .path("/v1/catalog/kr/search")
-                .queryParam("term", term)
-                .queryParam("types", types)
-                .queryParam("limit", limit)
-                .build())
+            .uri(uriBuilder -> {
+                uriBuilder
+                    .path("/v1/catalog/kr/search")
+                    .queryParam("term", term)
+                    .queryParam("types", types)
+                    .queryParam("limit", limit);
+                if (offset > 0) {
+                    uriBuilder.queryParam("offset", offset);
+                }
+                return uriBuilder.build();
+            })
             .headers(headers -> headers.setBearerAuth(token.getToken()))
             .retrieve()
             .body(String.class);
@@ -91,14 +97,15 @@ public class AppleMusicSearchGateway implements MusicSearchGateway {
             Collection<AlbumSearchResponse> result = new ArrayList<>();
 
             for (JsonNode item : data) {
-                log.info(String.valueOf(item));
+                log.debug("[AppleMusicSearchGateway.getSearchResponses] item={}", item);
                 JsonNode attributes = item.path("attributes");
                 String albumName = attributes.path("albumName").asText();
                 String songName = attributes.path("name").asText();
                 String artistName = attributes.path("artistName").asText();
                 String imgUrl = attributes.path("artwork").path("url").asText()
                     .replace("{w}x{h}", "300x300");
-                String previewMusicUrl = attributes.path("previews").get(0).path("url").asText();
+                String previewMusicUrl = attributes.path("previews").path(0).path("url")
+                    .asText("");
 
                 result.add(
                     AlbumSearchResponse.of(albumName, songName, artistName, imgUrl,

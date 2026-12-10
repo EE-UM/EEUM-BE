@@ -5,5 +5,5 @@ import java.util.Collection;
 
 public interface MusicSearchGateway {
 
-  Collection<AlbumSearchResponse> search(String term, String types, String limit);
+  Collection<AlbumSearchResponse> search(String term, String types, String limit, int offset);
 }
