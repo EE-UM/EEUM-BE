@@ -12,7 +12,6 @@
     const status = sheet.querySelector("[data-music-status]");
     const field = (name) => form.querySelector(`[data-music-field="${name}"]`);
 
-    let debounceTimer = null;
     let searchSeq = 0;
 
     const setMusic = (music) => {
@@ -121,23 +120,29 @@
         }
     };
 
+    // 타자마다 검색하지 않고 엔터(모바일 키보드의 검색 키)를 눌렀을 때만 검색한다.
+    // 검색어를 모두 지우면 결과도 비운다.
     query.addEventListener("input", () => {
-        clearTimeout(debounceTimer);
-        const term = query.value.trim();
-        if (term.length === 0) {
-            searchSeq++;
-            results.replaceChildren();
-            status.textContent = "";
-            return;
-        }
-        debounceTimer = setTimeout(() => search(term), 300);
+        if (query.value.trim().length > 0) return;
+        searchSeq++;
+        results.replaceChildren();
+        status.textContent = "";
     });
+
+    const searchCurrentTerm = () => {
+        const term = query.value.trim();
+        if (term) search(term);
+    };
+
     query.addEventListener("keydown", (event) => {
         if (event.key !== "Enter") return;
         event.preventDefault();
-        clearTimeout(debounceTimer);
-        const term = query.value.trim();
-        if (term) search(term);
+        // 한글 조합 중에 누른 엔터는 조합이 끝난 뒤(마지막 글자가 입력된 뒤) 검색한다
+        if (event.isComposing) {
+            query.addEventListener("compositionend", searchCurrentTerm, { once: true });
+            return;
+        }
+        searchCurrentTerm();
     });
 
     form.querySelectorAll("[data-music-open]").forEach((button) => button.addEventListener("click", open));
