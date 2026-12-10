@@ -21,8 +21,9 @@ public class AppleMusicController implements AppleMusicApi {
     public ApiResponse<Collection<AlbumSearchResponse>> search(
             @RequestParam("term") String term,
             @RequestParam("types") String types,
-            @RequestParam("limit") String limit) {
-        Collection<AlbumSearchResponse> result = appleMusicService.search(term, types, limit);
+            @RequestParam("limit") String limit,
+            @RequestParam(value = "offset", required = false, defaultValue = "0") int offset) {
+        Collection<AlbumSearchResponse> result = appleMusicService.search(term, types, limit, offset);
         return ApiResponse.success(result);
     }
 }
