@@ -9,6 +9,7 @@ import java.util.List;
 
 /**
  * 공개 웹 페이지용 게시글 뷰. 비로그인 외부 노출이므로 작성자 id·닉네임 등 사용자 식별 정보는 담지 않는다.
+ * {@code mine} 은 현재 방문자가 작성자인지만 알려 준다 (본인 사연 완성 버튼용).
  */
 public record WebPostView(
     Long postId,
@@ -20,6 +21,7 @@ public record WebPostView(
     String previewUrl,
     String description,
     boolean completed,
+    boolean mine,
     List<WebCommentView> comments,
     int page,
     boolean hasMore
@@ -44,6 +46,7 @@ public record WebPostView(
             post.appleMusicUrl(),
             describe(post.content(), post.songName(), post.artistName()),
             completed,
+            false,
             comments,
             1,
             false
@@ -52,8 +55,10 @@ public record WebPostView(
 
     /**
      * 공개 웹 게시글 페이지용. 댓글은 한 페이지 분량만 담고, 다음 페이지가 있으면 hasMore 로 알린다.
+     * viewerId 가 작성자면 mine 이 true 다 (비로그인은 null).
      */
-    public static WebPostView of(Posts post, List<Comment> comments, int page, boolean hasMore) {
+    public static WebPostView of(Posts post, List<Comment> comments, int page, boolean hasMore,
+        Long viewerId) {
         Album album = post.getAlbum();
         return new WebPostView(
             post.getId(),
@@ -65,6 +70,7 @@ public record WebPostView(
             album.getAppleMusicUrl(),
             describe(post.getContent(), album.getSongName(), album.getArtistName()),
             Boolean.TRUE.equals(post.getIsCompleted()),
+            viewerId != null && viewerId.equals(post.getUserId()),
             comments.stream().map(WebCommentView::from).toList(),
             page,
             hasMore

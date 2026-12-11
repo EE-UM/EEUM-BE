@@ -14,6 +14,7 @@ import com.eeum.domain.comment.producer.CommentProducer;
 import com.eeum.domain.comment.repository.CommentCountRepository;
 import com.eeum.domain.comment.repository.CommentRepository;
 import com.eeum.domain.posts.entity.Posts;
+import com.eeum.domain.posts.repository.PostsRandomShakeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
 import com.eeum.domain.user.entity.User;
 import com.eeum.domain.user.repository.UserRepository;
@@ -44,6 +45,7 @@ public class CommentService {
     private final UserRepository userRepository;
 
     private final CommentProducer commentProducer;
+    private final PostsRandomShakeRepository postsRandomShakeRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -66,6 +68,9 @@ public class CommentService {
                 new TransactionSynchronization() {
                     @Override
                     public void afterCommit() {
+                        // 완성된 사연은 흔들기·웹 랜덤 풀에서 뺀다
+                        postsRandomShakeRepository.removeCandidate(
+                            String.valueOf(postForValidate.getId()));
                         commentProducer.sendCompletedPost(postForValidate.getId());
                     }
                 });

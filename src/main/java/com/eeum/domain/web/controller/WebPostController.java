@@ -9,12 +9,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * dev 는 nginx 가 /dev 접두어를 떼고 넘기므로(eeum.site/dev/p/1 → /p/1) 리다이렉트·정적 리소스 경로는 모두 상대 경로로 둔다.
  * 템플릿의 {@code base} 는 현재 페이지에서 웹 루트까지의 상대 경로다.
  */
+@Slf4j
 @Hidden
 @Controller
 @RequiredArgsConstructor
@@ -38,6 +41,8 @@ public class WebPostController {
         "commented", "노래를 남겼어요.",
         "posted", "사연을 공유했어요. 친구들이 어울리는 노래를 남겨 줄 거예요.",
         "finished", "플레이리스트가 이미 완성된 사연이에요.",
+        "completed", "플레이리스트를 완성했어요.",
+        "complete-failed", "사연을 완성하지 못했어요. 잠시 후 다시 시도해 주세요.",
         "duplicate", "사연에 담긴 노래와 다른 노래를 골라 주세요.",
         "music-required", "노래를 골라 주세요.",
         "too-long", "글은 200자까지 쓸 수 있어요.",
@@ -83,5 +88,20 @@ public class WebPostController {
         model.addAttribute("commentForm", new WebCommentForm("", WebMusic.empty()));
         model.addAttribute("contentMaxLength", WebCommentForm.CONTENT_MAX_LENGTH);
         return "web/post";
+    }
+
+    /**
+     * 작성자가 본인 사연을 직접 완성한다. 본인 글이 아니거나 이미 삭제된 글이면 안내만 하고 게시글로 돌아간다(PRG).
+     */
+    @PostMapping("/w/p/{postId}/complete")
+    public String complete(@PathVariable("postId") Long postId,
+        @AuthenticationPrincipal WebPrincipal viewer) {
+        try {
+            webPostService.complete(viewer.getUserId(), postId);
+        } catch (IllegalArgumentException e) {
+            log.warn("[WebPost] 사연 완성 실패 - postId={}, reason={}", postId, e.getMessage());
+            return "redirect:/p/" + postId + "?notice=complete-failed";
+        }
+        return "redirect:/p/" + postId + "?notice=completed";
     }
 }

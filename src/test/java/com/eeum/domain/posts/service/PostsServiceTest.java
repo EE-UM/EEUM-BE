@@ -37,6 +37,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @ExtendWith(MockitoExtension.class)
@@ -185,6 +186,20 @@ class PostsServiceTest {
 
         assertThat(response).isNotNull();
         assertThat(response.isCompleted()).isTrue();
+    }
+
+    @Test
+    @DisplayName("completePost 는 커밋 후 랜덤 풀에서 게시물을 제거한다")
+    void completePost_removesFromRandomPoolAfterCommit() {
+        Posts post = createPost(USER_ID, false);
+        given(postsRepository.findByIdAndUserId(POST_ID, USER_ID)).willReturn(Optional.of(post));
+
+        postsService.completePost(USER_ID, POST_ID);
+        verify(postsRandomShakeRepository, never()).removeCandidate(any());
+
+        TransactionSynchronizationManager.getSynchronizations()
+            .forEach(TransactionSynchronization::afterCommit);
+        verify(postsRandomShakeRepository).removeCandidate(String.valueOf(post.getId()));
     }
 
     @Test

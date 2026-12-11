@@ -23,6 +23,7 @@ import com.eeum.domain.comment.repository.CommentRepository;
 import com.eeum.domain.posts.entity.Album;
 import com.eeum.domain.posts.entity.CompletionType;
 import com.eeum.domain.posts.entity.Posts;
+import com.eeum.domain.posts.repository.PostsRandomShakeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
 import com.eeum.domain.user.entity.User;
 import com.eeum.domain.user.repository.UserRepository;
@@ -41,6 +42,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @ExtendWith(MockitoExtension.class)
@@ -63,6 +65,9 @@ class CommentServiceTest {
 
     @Mock
     private CommentProducer commentProducer;
+
+    @Mock
+    private PostsRandomShakeRepository postsRandomShakeRepository;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -275,6 +280,27 @@ class CommentServiceTest {
             } else {
                 assertThat(captor.getAllValues()).singleElement().isInstanceOf(expectedType);
             }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    @DisplayName("댓글 수 제한에 도달해 완성되면 커밋 후 랜덤 풀에서 게시물을 제거한다")
+    void create_removesCompletedPostFromRandomPoolAfterCommit() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            given(commentCountRepository.findByPostId(POST_ID)).willReturn(
+                Optional.of(CommentCount.of(POST_ID, 4L, 5L)));
+            Posts post = createPost("포스트앨범", "포스트아티스트", false);
+            given(postsRepository.findById(POST_ID)).willReturn(Optional.of(post));
+
+            commentService.create(createOtherUserPrincipal(), otherMusicRequest());
+            verify(postsRandomShakeRepository, never()).removeCandidate(any());
+
+            TransactionSynchronizationManager.getSynchronizations()
+                .forEach(TransactionSynchronization::afterCommit);
+            verify(postsRandomShakeRepository).removeCandidate(String.valueOf(post.getId()));
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }

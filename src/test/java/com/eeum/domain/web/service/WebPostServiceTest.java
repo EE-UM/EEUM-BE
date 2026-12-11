@@ -88,7 +88,33 @@ class WebPostServiceTest {
         assertThat(view.comments()).hasSize(WebPostService.COMMENT_PAGE_SIZE);
         assertThat(view.hasMore()).isTrue();
         assertThat(view.completed()).isTrue();
+        assertThat(view.mine()).isFalse();
         verifyNoInteractions(postsService);
+    }
+
+    @Test
+    void 작성자가_보면_본인_사연으로_표시한다() {
+        given(postsRepository.findById(1L)).willReturn(Optional.of(post(false)));
+        given(commentRepository.findPageByPostsId(1L, 3L, WebPostService.COMMENT_PAGE_SIZE + 1, 0))
+            .willReturn(List.of());
+
+        assertThat(webPostService.read(1L, 3L, 1).mine()).isTrue();
+    }
+
+    @Test
+    void 비로그인_방문자에게는_본인_사연이_아니다() {
+        given(postsRepository.findById(1L)).willReturn(Optional.of(post(false)));
+        given(commentRepository.findPageByPostsId(1L, null, WebPostService.COMMENT_PAGE_SIZE + 1, 0))
+            .willReturn(List.of());
+
+        assertThat(webPostService.read(1L, null, 1).mine()).isFalse();
+    }
+
+    @Test
+    void 사연_완성은_앱과_같은_완성_로직을_쓴다() {
+        webPostService.complete(3L, 1L);
+
+        verify(postsService).completePost(3L, 1L);
     }
 
     @Test
