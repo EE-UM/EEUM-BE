@@ -233,13 +233,32 @@
         };
         const isShowingStatus = () => feed.scrollTop > (items().at(-1)?.offsetTop ?? 0) + 1;
 
+        // 넘김 애니메이션: 브라우저 기본 smooth 스크롤은 느리고 기기마다 속도가 달라 어지럽다.
+        // 인스타처럼 짧고(0.26초) 빨리 출발해 부드럽게 멈추도록 직접 움직인다. 움직임 줄이기 설정이면 바로 이동.
+        const SLIDE_MS = 260;
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         let movingUntil = 0;
+        let animation = 0;
         const goTo = (target) => {
-            movingUntil = Date.now() + 700;
             const top = target === status
                 ? status.offsetTop + status.offsetHeight - feed.clientHeight // 끝 안내는 화면 아래에 맞춘다
                 : target.offsetTop;
-            feed.scrollTo({ top, behavior: "smooth" });
+            cancelAnimationFrame(animation);
+            if (reduceMotion) {
+                movingUntil = Date.now() + 100;
+                feed.scrollTop = top;
+                return;
+            }
+            movingUntil = Date.now() + SLIDE_MS + 60;
+            const from = feed.scrollTop;
+            const start = performance.now();
+            const frame = (now) => {
+                const t = Math.min(1, (now - start) / SLIDE_MS);
+                const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+                feed.scrollTop = from + (top - from) * eased;
+                if (t < 1) animation = requestAnimationFrame(frame);
+            };
+            animation = requestAnimationFrame(frame);
         };
         const step = (direction) => {
             if (Date.now() < movingUntil) return;
@@ -275,28 +294,47 @@
             touch = null;
         }, { passive: true });
 
-        // 휠·트랙패드: 사연 안이 이미 끝에 닿아 멈춰 있을 때 새로 굴린 경우만 넘긴다.
-        // - 이어지는 휠 입력(연속 틱·관성 스크롤)은 앞 입력과 간격이 짧으므로 넘기지 않는다.
-        // - 휠 리스너가 passive 라 브라우저가 먼저 스크롤한 뒤 리스너가 불린다. 그래서 이번 입력으로 끝에 닿은 경우를
-        //   거르려고, 이번 입력의 scroll 이벤트까지 받은 뒤(잠시 후) 사연 안이 움직였는지 보고 판단한다.
+        // 휠·트랙패드(데스크톱): 사연 끝(맨 위)에 닿은 뒤 같은 방향으로 조금 더 굴리면 넘긴다.
+        // - 끝에 닿은 뒤 들어온 입력량만 모아(마우스 휠 한 칸이면 충분) 기준을 넘으면 다음/이전 사연으로 간다.
+        // - 브라우저가 휠 입력을 먼저 스크롤에 반영한 뒤 리스너를 부르므로, 사연 안을 움직인 입력(직후 scroll 이벤트)은
+        //   세지 않는다. 그래서 긴 스크롤 한 번에 사연 끝에 닿으면서 바로 다음 사연으로 건너뛰지 않는다.
+        // - 넘긴 뒤에는 휠 입력이 잠깐 끊길 때까지 무시해, 트랙패드 관성으로 사연을 여러 장 건너뛰지 않는다.
+        const WHEEL_THRESHOLD = 60;
+        let wheelSum = 0;
+        let wheelLocked = false;
+        let wheelIdle = 0;
         let lastInnerScroll = 0;
-        let lastWheel = 0;
         feed.addEventListener("scroll", (event) => {
-            if (event.target !== feed) lastInnerScroll = Date.now();
+            if (event.target !== feed) lastInnerScroll = performance.now();
         }, { capture: true, passive: true });
         feed.addEventListener("wheel", (event) => {
-            const now = Date.now();
-            const newGesture = now - lastWheel > 400;
-            lastWheel = now;
-            if (!newGesture || Math.abs(event.deltaY) < 4) return;
+            clearTimeout(wheelIdle);
+            wheelIdle = setTimeout(() => { wheelLocked = false; wheelSum = 0; }, 220);
+            if (wheelLocked) return;
+            const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+            if (delta === 0) return;
+            const direction = delta > 0 ? 1 : -1;
             const slide = slideOf(event.target);
-            const direction = event.deltaY > 0 ? 1 : -1;
+            const wheelAt = performance.now();
             setTimeout(() => {
-                if (Date.now() - lastInnerScroll < 300) return; // 이번 입력(또는 직전)에 사연 안이 움직였다
-                if (direction > 0 && (atBottom(slide) || isShowingStatus())) step(1);
-                else if (direction < 0 && (atTop(slide) || isShowingStatus())) step(-1);
-            }, 80);
+                if (wheelLocked) return;
+                const movedInside = lastInnerScroll > wheelAt - 120; // 이번(또는 바로 앞) 입력이 사연 안을 움직였다
+                const atEdge = isShowingStatus() || (direction > 0 ? atBottom(slide) : atTop(slide));
+                if (movedInside || !atEdge || Math.sign(wheelSum) !== direction) wheelSum = 0;
+                if (movedInside || !atEdge) return;
+                wheelSum += delta;
+                if (Math.abs(wheelSum) >= WHEEL_THRESHOLD) {
+                    wheelSum = 0;
+                    wheelLocked = true;
+                    step(direction);
+                }
+            }, 40);
         }, { passive: true });
+
+        // 사연 끝 카드("다른 사연도 들어볼까요?")를 누르면 다음 사연으로 넘긴다
+        feed.addEventListener("click", (event) => {
+            if (event.target.closest("[data-next]")) step(1);
+        });
 
         // 데스크톱: PageUp/PageDown 으로 한 장씩 넘긴다 (화살표는 사연 안 스크롤)
         document.addEventListener("keydown", (event) => {

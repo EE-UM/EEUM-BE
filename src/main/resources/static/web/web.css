@@ -443,11 +443,27 @@ body.feed-page {
     display: flex;
     align-items: center;
     gap: 14px;
+    box-sizing: border-box;
+    width: calc(100% - var(--page-x) * 2);
     margin: 36px var(--page-x) 0;
+    border: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
     padding: 18px 20px;
     border-radius: 18px;
     background: #FFFFFF;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+}
+
+.next-card:hover {
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+}
+
+.next-card:active {
+    transform: scale(0.98);
 }
 
 .next-card-icon {
