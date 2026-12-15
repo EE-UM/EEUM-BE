@@ -14,6 +14,7 @@ class WebWriteFormTest {
     @Test
     void 자동_마감은_고를_수_있는_개수만_허용한다() {
         assertThat(form(CompletionType.AUTO_COMPLETION, 20L).isCommentCountLimitValid()).isTrue();
+        assertThat(form(CompletionType.AUTO_COMPLETION, 3L).isCommentCountLimitValid()).isTrue();
         assertThat(form(CompletionType.AUTO_COMPLETION, 7L).isCommentCountLimitValid()).isFalse();
         assertThat(form(CompletionType.AUTO_COMPLETION, null).isCommentCountLimitValid()).isFalse();
         assertThat(form(CompletionType.MANUAL_COMPLETION, null).isCommentCountLimitValid()).isTrue();
@@ -32,6 +33,15 @@ class WebWriteFormTest {
     void 자동_마감은_고른_개수를_넘긴다() {
         assertThat(form(CompletionType.AUTO_COMPLETION, 50L).toRequest().commentCountLimit())
             .isEqualTo(50L);
+    }
+
+    @Test
+    void 빈_폼은_자동_마감_5개가_기본이다() {
+        WebWriteForm form = WebWriteForm.empty();
+
+        assertThat(form.completionType()).isEqualTo(CompletionType.AUTO_COMPLETION);
+        assertThat(form.commentCountLimit()).isEqualTo(5L);
+        assertThat(WebWriteForm.LIMIT_OPTIONS).startsWith(3L, 4L, 5L);
     }
 
     private static WebWriteForm form(CompletionType type, Long limit) {

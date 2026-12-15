@@ -6,6 +6,7 @@ import com.eeum.domain.web.service.WebPostService;
 import com.eeum.global.securitycore.web.WebPrincipal;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -79,15 +80,40 @@ public class WebPostController {
         @RequestParam(value = "notice", required = false) String notice,
         @RequestParam(value = "page", defaultValue = "1") int page,
         @AuthenticationPrincipal WebPrincipal viewer, Model model) {
+        addPostModel(model, postId, viewer, page);
+        model.addAttribute("feedFirst", true);
+        // 댓글 페이지를 넘겼거나 방금 노래를 남겼으면 노래 댓글 시트를 열어 둔다
+        model.addAttribute("openComments", page > 1 || "commented".equals(notice));
+        model.addAttribute("notice", notice == null ? null : NOTICES.get(notice));
+        model.addAttribute("loginNext", "/p/" + postId);
+        return "web/post";
+    }
+
+    /**
+     * 피드(아래로 내리면 이어지는 사연)에 붙일 다음 사연 하나를 조각(feedItem)으로 돌려준다. 이미 본 사연은 {@code exclude}로
+     * 받아 빼고, 더 보여줄 사연이 없으면 204. 경로 깊이가 /p/{id} 와 같아 상대 경로(base)를 그대로 쓸 수 있다.
+     */
+    @GetMapping("/p/next")
+    public String next(@RequestParam(value = "exclude", required = false) List<Long> exclude,
+        @AuthenticationPrincipal WebPrincipal viewer, Model model, HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        Optional<Long> postId = webPostService.pickNextFeedPostId(exclude == null ? List.of() : exclude);
+        if (postId.isEmpty()) {
+            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return null;
+        }
+        addPostModel(model, postId.get(), viewer, 1);
+        model.addAttribute("feedFirst", false);
+        return "web/post :: feedItem";
+    }
+
+    private void addPostModel(Model model, Long postId, WebPrincipal viewer, int page) {
         model.addAttribute("base", POST_BASE);
         model.addAttribute("viewer", viewer);
         model.addAttribute("post",
             webPostService.read(postId, viewer == null ? null : viewer.getUserId(), page));
-        model.addAttribute("notice", notice == null ? null : NOTICES.get(notice));
-        model.addAttribute("loginNext", "/p/" + postId);
         model.addAttribute("commentForm", new WebCommentForm("", WebMusic.empty()));
         model.addAttribute("contentMaxLength", WebCommentForm.CONTENT_MAX_LENGTH);
-        return "web/post";
     }
 
     /**

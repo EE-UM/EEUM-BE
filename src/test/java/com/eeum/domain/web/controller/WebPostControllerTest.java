@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.eeum.domain.web.service.WebPostService;
 import com.eeum.global.securitycore.web.WebPrincipal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -64,6 +65,34 @@ class WebPostControllerTest {
         mockMvc.perform(get("/"))
             .andExpect(status().isOk())
             .andExpect(view().name("web/message"));
+    }
+
+    @Test
+    void 다음_사연은_본_사연을_빼고_조각으로_돌려준다() throws Exception {
+        given(webPostService.pickNextFeedPostId(List.of(1L, 2L))).willReturn(Optional.of(5L));
+
+        mockMvc.perform(get("/p/next").param("exclude", "1,2"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(view().name("web/post :: feedItem"));
+
+        verify(webPostService).read(5L, null, 1);
+    }
+
+    @Test
+    void 방금_노래를_남겼으면_댓글_시트를_열어_둔다() throws Exception {
+        mockMvc.perform(get("/p/1").param("notice", "commented"))
+            .andExpect(status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.model()
+                .attribute("openComments", true));
+    }
+
+    @Test
+    void 더_보여줄_사연이_없으면_204() throws Exception {
+        given(webPostService.pickNextFeedPostId(List.of())).willReturn(Optional.empty());
+
+        mockMvc.perform(get("/p/next"))
+            .andExpect(status().isNoContent());
     }
 
     @AfterEach

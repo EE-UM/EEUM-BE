@@ -1,21 +1,22 @@
 // 노래 검색 바텀시트 (앱 SearchScreen). 기존 공개 API GET apple-music/search 를 호출하고,
-// 고른 곡을 data-music-form 안의 hidden 필드(WebMusic)에 채운다.
+// 고른 곡을 시트를 연 data-music-form 안의 hidden 필드(WebMusic)에 채운다.
+// 사연 피드에는 사연마다 댓글 폼이 있고 나중에 붙기도 하므로, 시트는 하나를 두고 폼은 문서 위임으로 찾는다.
 (() => {
     const sheet = document.querySelector("[data-music-sheet]");
-    const form = document.querySelector("[data-music-form]");
-    if (!sheet || !form) return;
+    if (!sheet) return;
 
     const FIELDS = ["albumName", "songName", "artistName", "artworkUrl", "previewMusicUrl"];
     const searchUrl = sheet.dataset.searchUrl;
     const query = sheet.querySelector("[data-music-query]");
     const results = sheet.querySelector("[data-music-results]");
     const status = sheet.querySelector("[data-music-status]");
-    const field = (name) => form.querySelector(`[data-music-field="${name}"]`);
+    const field = (form, name) => form.querySelector(`[data-music-field="${name}"]`);
 
     let searchSeq = 0;
+    let activeForm = null; // 시트를 연 폼
 
-    const setMusic = (music) => {
-        FIELDS.forEach((name) => { field(name).value = music ? (music[name] ?? "") : ""; });
+    const setMusic = (form, music) => {
+        FIELDS.forEach((name) => { field(form, name).value = music ? (music[name] ?? "") : ""; });
 
         const chip = form.querySelector("[data-music-chip]");
         if (chip) chip.hidden = !music;
@@ -32,12 +33,13 @@
         if (submit) submit.disabled = !music;
     };
 
-    const currentMusic = () => {
-        if (!field("songName").value) return null;
-        return Object.fromEntries(FIELDS.map((name) => [name, field(name).value]));
+    const currentMusic = (form) => {
+        if (!field(form, "songName").value) return null;
+        return Object.fromEntries(FIELDS.map((name) => [name, field(form, name).value]));
     };
 
-    const open = () => {
+    const open = (form) => {
+        activeForm = form;
         window.eeumSheet.open(sheet);
         setTimeout(() => query.focus(), 50);
     };
@@ -57,7 +59,7 @@
             pick.type = "button";
             pick.className = "result-pick";
             pick.addEventListener("click", () => {
-                setMusic(item);
+                if (activeForm) setMusic(activeForm, item);
                 close();
             });
 
@@ -145,9 +147,14 @@
         searchCurrentTerm();
     });
 
-    form.querySelectorAll("[data-music-open]").forEach((button) => button.addEventListener("click", open));
-    form.querySelector("[data-music-clear]")?.addEventListener("click", () => setMusic(null));
+    document.addEventListener("click", (event) => {
+        const control = event.target.closest("[data-music-open], [data-music-clear]");
+        const form = control?.closest("[data-music-form]");
+        if (!form) return;
+        if (control.matches("[data-music-open]")) open(form);
+        else setMusic(form, null);
+    });
 
     // 검증 실패로 폼이 다시 그려졌을 때 이전에 고른 곡을 복원한다
-    setMusic(currentMusic());
+    document.querySelectorAll("[data-music-form]").forEach((form) => setMusic(form, currentMusic(form)));
 })();

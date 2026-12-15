@@ -59,16 +59,19 @@ public record WebPostView(
      */
     public static WebPostView of(Posts post, List<Comment> comments, int page, boolean hasMore,
         Long viewerId) {
+        // 음악 컬럼이 모두 비어 있는 글은 Hibernate 가 @Embedded Album 을 null 로 준다 (노래 없이 보여준다)
         Album album = post.getAlbum();
+        String songName = album == null ? null : album.getSongName();
+        String artistName = album == null ? null : album.getArtistName();
         return new WebPostView(
             post.getId(),
             post.getTitle(),
             post.getContent(),
-            album.getSongName(),
-            album.getArtistName(),
-            upscaleArtwork(album.getArtworkUrl()),
-            album.getAppleMusicUrl(),
-            describe(post.getContent(), album.getSongName(), album.getArtistName()),
+            songName,
+            artistName,
+            album == null ? null : upscaleArtwork(album.getArtworkUrl()),
+            album == null ? null : album.getAppleMusicUrl(),
+            describe(post.getContent(), songName, artistName),
             Boolean.TRUE.equals(post.getIsCompleted()),
             viewerId != null && viewerId.equals(post.getUserId()),
             comments.stream().map(WebCommentView::from).toList(),
@@ -88,7 +91,7 @@ public record WebPostView(
     /**
      * Apple Music 검색 시 300x300 으로 저장한 아트워크를 히어로 영역(최대 432px)에 맞게 600x600 으로 요청한다.
      */
-    static String upscaleArtwork(String artworkUrl) {
+    public static String upscaleArtwork(String artworkUrl) {
         return artworkUrl == null ? null : artworkUrl.replace("300x300bb", "600x600bb");
     }
 
@@ -121,6 +124,9 @@ public record WebPostView(
 
         static WebCommentView from(Comment comment) {
             var album = comment.getAlbum();
+            if (album == null) { // 음악 없이 남긴 옛 댓글: 글만 보여준다
+                return new WebCommentView(null, null, null, null, comment.getContent());
+            }
             return new WebCommentView(album.getSongName(), album.getArtistName(),
                 album.getArtworkUrl(), album.getAppleMusicUrl(), comment.getContent());
         }

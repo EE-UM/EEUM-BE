@@ -15,17 +15,11 @@
         <img th:src="|${base}web/img/logo.png|" width="40" height="26" alt="이음">
     </a>
     <nav class="topbar-actions">
-        <a class="nav-pill" th:href="${base}">
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor"
-                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            다른 사연
-        </a>
         <th:block th:if="${viewer == null}">
-            <a class="nav-pill nav-pill-dark" th:href="${loginNext} ? |${base}w/login?next=${loginNext}| : |${base}w/login|">로그인</a>
+            <a class="nav-pill nav-pill-dark" data-login-link th:href="${loginNext} ? |${base}w/login?next=${loginNext}| : |${base}w/login|">로그인</a>
         </th:block>
         <th:block th:if="${viewer != null}">
+            <a class="nav-pill" th:href="|${base}w/me|">내 사연</a>
             <a class="nav-pill nav-pill-dark" th:href="|${base}w/write|">글쓰기</a>
             <form class="topbar-logout" method="post" th:action="|${base}w/logout|">
                 <button type="submit" class="text-button">로그아웃</button>

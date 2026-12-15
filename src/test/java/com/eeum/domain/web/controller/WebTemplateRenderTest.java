@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.eeum.domain.web.dto.WebCommentForm;
 import com.eeum.domain.web.dto.WebMusic;
+import com.eeum.domain.web.dto.WebMyPostView;
 import com.eeum.domain.web.dto.WebPostView;
 import com.eeum.domain.web.dto.WebPostView.WebCommentView;
 import com.eeum.domain.web.dto.WebSignupForm;
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.thymeleaf.TemplateEngine;
@@ -87,8 +89,69 @@ class WebTemplateRenderTest {
 
         String html = render("web/post", model);
 
-        assertThat(html).contains("href=\"?page=3\"");
-        assertThat(html).contains("href=\"?page=1\"");
+        // 피드에서 다른 사연으로 주소가 바뀌어도 이 사연의 페이지로 가도록 사연 경로를 포함한다
+        assertThat(html).contains("href=\"../p/1?page=3\"");
+        assertThat(html).contains("href=\"../p/1?page=1\"");
+    }
+
+    @Test
+    void 게시글_페이지는_첫_사연을_활성으로_두고_다음_사연_주소를_알려준다() {
+        Map<String, Object> model = postModel(null, false);
+        model.put("feedFirst", true);
+
+        String html = render("web/post", model);
+
+        assertThat(html).contains("data-next-url=\"../p/next\"");
+        assertThat(html).contains("class=\"feed-item is-active\"");
+        assertThat(html).contains("data-post-id=\"1\"");
+        assertThat(html).doesNotContain("다른 사연</a>");
+        // 노래 댓글은 시트가 아니라 사연 안에 바로 보이고, 끝에 다음 사연 안내가 있다
+        assertThat(html).doesNotContain("data-comments-sheet");
+        assertThat(html).contains("class=\"comment-grid\"");
+        assertThat(html).contains("다른 사연도 들어볼까요?");
+        assertThat(html).contains("data-coach");
+        assertThat(html).doesNotContain("data-open-comments");
+    }
+
+    @Test
+    void 댓글_시트를_열어_두라고_하면_표시한다() {
+        Map<String, Object> model = postModel(null, false);
+        model.put("feedFirst", true);
+        model.put("openComments", true);
+
+        assertThat(render("web/post", model)).contains("data-open-comments=\"true\"");
+    }
+
+    @Test
+    void 피드_조각은_사연_하나와_그_하단_바만_그린다() {
+        Map<String, Object> model = postModel(viewer(true), false);
+        model.put("feedFirst", false);
+
+        String html = render("web/post", Set.of("feedItem"), model).strip();
+
+        assertThat(html).startsWith("<article class=\"feed-item\"");
+        assertThat(html).endsWith("</article>");
+        assertThat(html).contains("action=\"../w/p/1/comments\"");
+        assertThat(html).doesNotContain("data-music-sheet");
+        assertThat(html).doesNotContain("<html");
+    }
+
+    @Test
+    void 완성된_사연이어도_가입한_사용자에게는_피드의_다른_사연을_위해_노래_검색_시트를_둔다() {
+        assertThat(render("web/post", postModel(viewer(true), true))).contains("data-music-sheet");
+    }
+
+    @Test
+    void 음악이_없는_사연도_렌더링한다() {
+        Map<String, Object> model = postModel(null, false);
+        model.put("post", new WebPostView(1L, "제목", "본문", null, null, null, null, "본문", false,
+            false, List.of(), 1, false));
+
+        String html = render("web/post", model);
+
+        assertThat(html).contains("아직 도착한 노래가 없어요.");
+        assertThat(html).doesNotContain("hero-art");
+        assertThat(html).doesNotContain("data-src=");
     }
 
     @Test
@@ -169,8 +232,37 @@ class WebTemplateRenderTest {
 
         assertThat(html).contains("action=\"../w/write\"");
         assertThat(html).contains("value=\"AUTO_COMPLETION\" checked=\"checked\"");
-        assertThat(html.replaceAll("\\s+", " ")).contains("<option value=\"20\" selected=\"selected\">20개");
+        assertThat(html.replaceAll("\\s+", " ")).contains("<option value=\"5\" selected=\"selected\">5개");
+        assertThat(html).contains("<option value=\"3\">3개");
         write("write.html", html);
+    }
+
+    @Test
+    void 내_사연_페이지는_내가_쓴_사연을_게시글로_연결한다() throws IOException {
+        Map<String, Object> model = new HashMap<>();
+        model.put("base", "../");
+        model.put("viewer", viewer(true));
+        model.put("posts", List.of(
+            new WebMyPostView(2L, "두 번째 <b>사연</b>", "https://a/600x600bb.jpg", false, 3),
+            new WebMyPostView(1L, "첫 사연", null, true, 5)));
+
+        String html = render("web/me", model);
+
+        assertThat(html).contains("href=\"../p/2\"");
+        assertThat(html).contains("두 번째 &lt;b&gt;사연&lt;/b&gt;");
+        assertThat(html).contains("진행 중");
+        assertThat(html).contains("완성");
+        assertThat(html).contains("노래 5곡");
+        assertThat(html).contains("href=\"../w/me\"");
+        write("me.html", html);
+    }
+
+    @Test
+    void 쓴_사연이_없으면_글쓰기로_안내한다() {
+        String html = render("web/me", Map.of("base", "../", "viewer", viewer(true), "posts", List.of()));
+
+        assertThat(html).contains("아직 쓴 사연이 없어요.");
+        assertThat(html).doesNotContain("my-post-list");
     }
 
     @Test
@@ -187,6 +279,12 @@ class WebTemplateRenderTest {
         Context context = new Context();
         context.setVariables(variables);
         return engine.process(template, context);
+    }
+
+    private String render(String template, Set<String> selectors, Map<String, Object> variables) {
+        Context context = new Context();
+        context.setVariables(variables);
+        return engine.process(template, selectors, context);
     }
 
     private static void write(String fileName, String html) throws IOException {

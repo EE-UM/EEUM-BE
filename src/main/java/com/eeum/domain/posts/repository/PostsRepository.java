@@ -128,6 +128,18 @@ public interface PostsRepository extends JpaRepository<Posts, Long> {
     Optional<Posts> findRandomActivePostExcludingUserIds(
         @Param("excludedUserIds") Collection<Long> excludedUserIds);
 
+    @Query(
+        value = """
+                  select p.id from posts p
+                  where p.is_completed = false
+                  and p.deleted is null and p.id not in (:excludedPostIds)
+                    order by rand() limit 1
+            """,
+        nativeQuery = true
+    )
+    Optional<Long> findRandomActivePostIdExcludingIds(
+        @Param("excludedPostIds") Collection<Long> excludedPostIds);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
                 UPDATE posts

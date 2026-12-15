@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -12,6 +14,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.eeum.domain.comment.entity.Comment;
 import com.eeum.domain.comment.repository.CommentRepository;
+import com.eeum.domain.posts.dto.response.GetMyPostResponse;
+import com.eeum.domain.posts.dto.response.GetMyPostsResponse;
 import com.eeum.domain.posts.dto.response.ShowRandomStoryOnShakeResponse;
 import com.eeum.domain.posts.entity.Album;
 import com.eeum.domain.posts.entity.Posts;
@@ -19,6 +23,7 @@ import com.eeum.domain.posts.exception.PostsNotFoundException;
 import com.eeum.domain.posts.repository.PostsRandomShakeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
 import com.eeum.domain.posts.service.PostsService;
+import com.eeum.domain.web.dto.WebMyPostView;
 import com.eeum.domain.web.dto.WebPostView;
 import java.util.List;
 import java.util.Optional;
@@ -74,6 +79,64 @@ class WebPostServiceTest {
             .willReturn(Optional.empty());
 
         assertThat(webPostService.pickRandomPostId()).isEmpty();
+    }
+
+    @Test
+    void 내_사연은_최신_글부터_보여준다() {
+        given(postsService.getMyPosts(7L)).willReturn(new GetMyPostsResponse(2L, List.of(
+            new GetMyPostResponse(1L, "첫 사연", "https://a/300x300bb.jpg", true, 5L, 5L),
+            new GetMyPostResponse(2L, "두 번째", null, false, 1L, 10L))));
+
+        List<WebMyPostView> posts = webPostService.myPosts(7L);
+
+        assertThat(posts).extracting(WebMyPostView::postId).containsExactly(2L, 1L);
+        assertThat(posts.get(1).artworkUrl()).isEqualTo("https://a/600x600bb.jpg");
+        assertThat(posts.get(1).completed()).isTrue();
+        assertThat(posts.get(0).commentCount()).isEqualTo(1L);
+    }
+
+    @Test
+    void 피드의_다음_사연은_본_사연을_빼고_랜덤_풀에서_고른다() {
+        given(postsRandomShakeRepository.pickRandomPostIdExcluding(Set.of(1L, 2L),
+            2 + PostsService.MAX_SHAKE_ATTEMPTS))
+            .willReturn(Optional.of(5L));
+
+        assertThat(webPostService.pickNextFeedPostId(List.of(1L, 2L))).contains(5L);
+        verify(postsRepository, never()).findRandomActivePostIdExcludingIds(anySet());
+    }
+
+    @Test
+    void 랜덤_풀에_남은_사연이_없으면_DB에서_본_사연을_빼고_고른다() {
+        given(postsRandomShakeRepository.pickRandomPostIdExcluding(anySet(), anyInt()))
+            .willReturn(Optional.empty());
+        given(postsRepository.findRandomActivePostIdExcludingIds(Set.of(1L)))
+            .willReturn(Optional.of(9L));
+
+        assertThat(webPostService.pickNextFeedPostId(List.of(1L))).contains(9L);
+    }
+
+    @Test
+    void 본_사연이_없으면_DB_조회에_빈_NOT_IN_대신_0을_넘긴다() {
+        given(postsRandomShakeRepository.pickRandomPostIdExcluding(Set.of(), PostsService.MAX_SHAKE_ATTEMPTS))
+            .willReturn(Optional.empty());
+        given(postsRepository.findRandomActivePostIdExcludingIds(List.of(0L)))
+            .willReturn(Optional.empty());
+
+        assertThat(webPostService.pickNextFeedPostId(List.of())).isEmpty();
+    }
+
+    @Test
+    void 본_사연은_최대_개수까지만_제외한다() {
+        List<Long> seen = IntStream.rangeClosed(1, WebPostService.FEED_EXCLUDE_LIMIT + 20)
+            .mapToObj(Long::valueOf).toList();
+        given(postsRandomShakeRepository.pickRandomPostIdExcluding(anySet(), anyInt()))
+            .willReturn(Optional.of(500L));
+
+        webPostService.pickNextFeedPostId(seen);
+
+        verify(postsRandomShakeRepository).pickRandomPostIdExcluding(
+            argThat(set -> set.size() == WebPostService.FEED_EXCLUDE_LIMIT),
+            eq(WebPostService.FEED_EXCLUDE_LIMIT + PostsService.MAX_SHAKE_ATTEMPTS));
     }
 
     @Test
