@@ -139,6 +139,19 @@ class WebTemplateRenderTest {
     }
 
     @Test
+    void 음악이_없는_사연도_렌더링한다() {
+        Map<String, Object> model = postModel(null, false);
+        model.put("post", new WebPostView(1L, "제목", "본문", null, null, null, null, "본문", false,
+            false, List.of(), 1, false));
+
+        String html = render("web/post", model);
+
+        assertThat(html).contains("아직 도착한 노래가 없어요");
+        assertThat(html).doesNotContain("hero-art");
+        assertThat(html).doesNotContain("data-src=");
+    }
+
+    @Test
     void 한_페이지뿐이면_페이지_링크가_없다() {
         assertThat(render("web/post", postModel(null, false))).doesNotContain("comment-pager");
     }
