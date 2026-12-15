@@ -394,8 +394,8 @@ a {
 }
 
 /* ── 사연 피드 (릴스처럼 한 장씩 넘긴다) ──
-   body 를 화면 높이로 고정하고 .feed 를 스크롤 컨테이너로 둔다. 사연 하나(.feed-item)가 .feed 한 화면이고,
-   scroll-snap-stop: always 로 빠르게 넘겨도 한 장씩만 넘어간다. 하단 바는 고정이라 그 높이만큼 슬라이드 아래를 비운다. */
+   body 를 화면 높이로 고정하고, 사연 하나(.feed-item)가 .feed 한 화면이다. 사연 안(.slide)은 직접 스크롤해 노래 댓글까지 보고,
+   끝에서 한 번 더 넘기면 web.js 가 .feed 를 다음 사연 위치로 옮긴다 (.feed 는 사용자가 직접 스크롤하지 않는다). */
 body.feed-page {
     --bar-h: calc(72px + env(safe-area-inset-bottom));
     display: flex;
@@ -412,142 +412,127 @@ body.feed-page {
 }
 
 .feed {
+    position: relative; /* .feed-item 의 offsetTop 기준 */
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    scroll-snap-type: y mandatory;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    overflow: hidden;
 }
 
-.feed::-webkit-scrollbar {
+.feed::-webkit-scrollbar,
+.slide::-webkit-scrollbar {
     display: none;
 }
 
 .feed-item {
     height: 100%;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
 }
 
 .slide {
-    position: relative;
-    display: flex;
-    flex-direction: column;
     height: 100%;
-    max-width: var(--page-max);
-    margin: 0 auto;
-    padding-bottom: var(--bar-h);
-}
-
-/* 앨범 커버는 남는 높이 안에서 가장 큰 정사각형 */
-.slide-hero {
-    flex: 1 1 auto;
-    min-height: 120px;
-    display: flex;
-    justify-content: center;
-    padding: 0 var(--page-x);
-    container-type: size;
-}
-
-.slide-hero .hero {
-    width: min(100cqw, 100cqh);
-    height: min(100cqw, 100cqh);
-    margin: 0;
-    aspect-ratio: auto;
-}
-
-.slide-body {
-    flex: 0 0 auto;
-    padding-bottom: 8px;
-}
-
-.slide .post-title {
-    padding-top: 12px;
-}
-
-/* 긴 본문은 몇 줄만 보이고 안에서 스크롤 */
-.slide .post-content {
-    max-height: 100px;
     overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-top: 8px;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
 }
 
-.slide .complete-form {
-    padding-top: 12px;
+.slide .page {
+    padding-bottom: calc(var(--bar-h) + 24px);
 }
 
-.comments-open {
+/* 사연 끝 안내 (토스 스타일 카드) */
+.next-card {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin: 12px var(--page-x) 0;
-    padding: 10px 14px;
+    gap: 14px;
+    margin: 36px var(--page-x) 0;
+    padding: 18px 20px;
+    border-radius: 18px;
+    background: #FFFFFF;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+}
+
+.next-card-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(195, 61, 50, 0.1);
+    color: var(--accent);
+}
+
+.next-card-icon svg {
+    animation: next-bounce 1.6s ease-in-out infinite;
+}
+
+.next-card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.next-card-text strong {
+    font-size: 16px;
+    font-weight: 700;
+    color: #191F28;
+    letter-spacing: -0.2px;
+}
+
+.next-card-text span {
+    font-size: 13px;
+    color: #8B95A1;
+}
+
+@keyframes next-bounce {
+    0%, 100% { transform: translateY(-2px); }
+    50% { transform: translateY(3px); }
+}
+
+/* 첫 방문 안내 (토스 스타일 코치마크) */
+.coach {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--bar-h) + 16px);
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 11px 18px;
     border-radius: 999px;
-    background: var(--content);
+    background: rgba(25, 31, 40, 0.92);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
     font-size: 14px;
-    font-weight: 500;
-    color: var(--black);
-}
-
-.slide-hint {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--bar-h) - 4px);
-    font-size: 12px;
-    text-align: center;
-    color: var(--footnote);
+    font-weight: 600;
+    color: #FFFFFF;
+    white-space: nowrap;
+    transform: translateX(-50%);
+    animation: coach-in 0.4s ease both, coach-float 1.8s ease-in-out 0.4s infinite;
     pointer-events: none;
-    animation: slide-hint 2.4s ease 3 both;
+    transition: opacity 0.3s ease;
 }
 
-@keyframes slide-hint {
-    0%, 100% { opacity: 0.4; transform: translateY(0); }
-    50% { opacity: 1; transform: translateY(-6px); }
+.coach[hidden] {
+    display: none;
+}
+
+.coach.is-leaving {
+    opacity: 0;
+}
+
+@keyframes coach-in {
+    from { opacity: 0; transform: translate(-50%, 12px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes coach-float {
+    0%, 100% { transform: translate(-50%, 0); }
+    50% { transform: translate(-50%, -5px); }
 }
 
 /* 하단 바(댓글 입력)는 지금 보이는 사연 것만 보인다 */
 .feed-item:not(.is-active) > .bottom-bar {
     display: none;
-}
-
-/* 노래 댓글 시트: 하단 바(z-index 20) 아래에 깔아 댓글을 보면서 바로 노래를 남길 수 있게 한다 */
-.sheet.comments-sheet {
-    z-index: 15;
-}
-
-.sheet.comments-sheet .sheet-panel {
-    max-height: 80%;
-    padding: 8px 0 var(--bar-h);
-}
-
-.comments-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 var(--page-x) 4px;
-}
-
-.comments-title {
-    flex: 1;
-    font-size: 17px;
-    font-weight: 600;
-}
-
-.comments-head .view-toggle {
-    margin: 0;
-    padding: 6px 0;
-    font-size: 14px;
-}
-
-.comments-sheet .comments {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-bottom: 12px;
 }
 
 .feed-status {
@@ -559,7 +544,6 @@ body.feed-page {
     min-height: 40%;
     padding: 24px var(--page-x) var(--bar-h);
     text-align: center;
-    scroll-snap-align: end;
 }
 
 .feed-hint {

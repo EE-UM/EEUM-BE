@@ -105,8 +105,11 @@ class WebTemplateRenderTest {
         assertThat(html).contains("class=\"feed-item is-active\"");
         assertThat(html).contains("data-post-id=\"1\"");
         assertThat(html).doesNotContain("다른 사연</a>");
-        assertThat(html).contains("도착한 노래 2곡");
-        assertThat(html).contains("data-comments-sheet");
+        // 노래 댓글은 시트가 아니라 사연 안에 바로 보이고, 끝에 다음 사연 안내가 있다
+        assertThat(html).doesNotContain("data-comments-sheet");
+        assertThat(html).contains("class=\"comment-grid\"");
+        assertThat(html).contains("다른 사연도 들어볼까요?");
+        assertThat(html).contains("data-coach");
         assertThat(html).doesNotContain("data-open-comments");
     }
 
@@ -146,7 +149,7 @@ class WebTemplateRenderTest {
 
         String html = render("web/post", model);
 
-        assertThat(html).contains("아직 도착한 노래가 없어요");
+        assertThat(html).contains("아직 도착한 노래가 없어요.");
         assertThat(html).doesNotContain("hero-art");
         assertThat(html).doesNotContain("data-src=");
     }

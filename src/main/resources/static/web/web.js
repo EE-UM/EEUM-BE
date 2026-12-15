@@ -1,6 +1,6 @@
 // 이음 공개 웹 공통 스크립트.
 // - 미리듣기: 한 번에 한 곡, 한 곡이 끝나면 같은 사연 안에서 화면 순서(사연 노래 → 댓글 노래)대로 다음 곡을 이어서 재생
-// - 사연 피드: 릴스처럼 한 번 위로 넘기면 다음 사연(화면 한 장)으로 넘어간다. 노래 댓글은 사연마다 바텀시트로 연다.
+// - 사연 피드: 사연 하나가 화면 한 장이고, 사연 안을 끝까지 내린 뒤 한 번 더 넘기면 다음 랜덤 사연으로 넘어간다.
 // - 글보기/커버보기 전환, 바텀시트 열고 닫기, 가입·글쓰기 폼 보조
 (() => {
     const player = document.getElementById("player");
@@ -108,8 +108,9 @@
     };
 
     // ── 사연 피드 ──
-    // .feed 가 스크롤 컨테이너이고 사연 하나가 한 화면(scroll-snap)이다. 마지막 사연에 오면 다음 사연(이미 본 사연 제외)을
-    // 미리 붙여 둔다. 화면 가운데 걸친 사연을 활성으로 두고 주소·제목·로그인 복귀 경로·하단 바(댓글 입력)를 그 사연에 맞춘다.
+    // 사연 하나가 .feed 한 화면이다. 사연 안(.slide)은 직접 스크롤하고, 끝(맨 위)에서 한 번 더 넘기면 다음(이전) 사연으로
+    // .feed 를 옮긴다. 마지막 사연에 오면 다음 사연(이미 본 사연 제외)을 미리 붙여 둔다.
+    // 화면 가운데 걸친 사연을 활성으로 두고 주소·제목·로그인 복귀 경로·하단 바(댓글 입력)를 그 사연에 맞춘다.
     const feed = document.querySelector("[data-feed]");
     if (feed) {
         const base = feed.dataset.base ?? "./";
@@ -132,6 +133,28 @@
         const urlOf = (item) => (item === firstItem ? firstUrl : `${base}p/${item.dataset.postId}`);
 
         const isLast = (item) => !item.nextElementSibling?.classList.contains("feed-item");
+
+        // 첫 방문 안내(코치마크): 처음 3번 방문까지만, 스크롤하거나 5초가 지나면 사라진다
+        const coach = document.querySelector("[data-coach]");
+        const COACH_KEY = "eeum-feed-coach";
+        let hideCoach = () => {};
+        if (coach) {
+            let seen = 0;
+            try { seen = Number(localStorage.getItem(COACH_KEY)) || 0; } catch (e) { /* 저장소 차단 */ }
+            if (seen < 3) {
+                try { localStorage.setItem(COACH_KEY, String(seen + 1)); } catch (e) { /* 저장소 차단 */ }
+                coach.hidden = false;
+                const timer = setTimeout(() => hideCoach(), 5000);
+                hideCoach = () => {
+                    clearTimeout(timer);
+                    hideCoach = () => {};
+                    coach.classList.add("is-leaving");
+                    setTimeout(() => { coach.hidden = true; }, 300);
+                };
+                // 사연 안을 스크롤하거나 다음 사연으로 넘기면 사라진다 (scroll 은 버블링되지 않아 capture 로 받는다)
+                feed.addEventListener("scroll", () => hideCoach(), { once: true, passive: true, capture: true });
+            }
+        }
 
         const activate = (item) => {
             // 마지막 사연에 오면 다음 사연을 미리 붙여 둔다 (한 장 앞서 준비)
@@ -179,9 +202,11 @@
                 template.innerHTML = await response.text();
                 const item = template.content.querySelector(".feed-item");
                 if (!item) throw new Error("empty");
+                const waiting = isShowingStatus(); // 끝 안내를 보며 기다리던 중이면 바로 넘겨 준다
                 feed.insertBefore(item, status);
                 assignQueue(item);
                 activeObserver.observe(item);
+                if (waiting) goTo(item);
                 showStatus("다음 사연을 불러오는 중…", false);
             } catch (e) {
                 showStatus("다음 사연을 불러오지 못했어요", true);
@@ -199,19 +224,97 @@
         loadNext(); // 첫 사연을 보는 동안 다음 사연을 준비한다
         retry.addEventListener("click", loadNext);
 
-        // 데스크톱: 위/아래 화살표·PageUp/PageDown 으로 한 장씩 넘긴다
+        // ── 사연 넘기기 ──
+        const items = () => [...feed.querySelectorAll(".feed-item")];
+        const currentIndex = () => {
+            const list = items();
+            const index = list.findIndex((item) => item.classList.contains("is-active"));
+            return index < 0 ? 0 : index;
+        };
+        const isShowingStatus = () => feed.scrollTop > (items().at(-1)?.offsetTop ?? 0) + 1;
+
+        let movingUntil = 0;
+        const goTo = (target) => {
+            movingUntil = Date.now() + 700;
+            const top = target === status
+                ? status.offsetTop + status.offsetHeight - feed.clientHeight // 끝 안내는 화면 아래에 맞춘다
+                : target.offsetTop;
+            feed.scrollTo({ top, behavior: "smooth" });
+        };
+        const step = (direction) => {
+            if (Date.now() < movingUntil) return;
+            const list = items();
+            if (direction > 0) {
+                if (isShowingStatus()) return;
+                const next = list[currentIndex() + 1];
+                goTo(next ?? status);
+                if (!next) loadNext();
+            } else {
+                if (isShowingStatus()) { goTo(list.at(-1)); return; }
+                const previous = list[currentIndex() - 1];
+                if (previous) goTo(previous);
+            }
+        };
+
+        const slideOf = (target) => target.closest?.("[data-slide]");
+        const atBottom = (slide) => !slide || slide.scrollTop + slide.clientHeight >= slide.scrollHeight - 2;
+        const atTop = (slide) => !slide || slide.scrollTop <= 1;
+
+        // 터치: 사연 끝에 닿아 있는 상태에서 시작한 스와이프만 다음/이전 사연으로 넘긴다
+        // (사연 안을 내리다 끝에 닿은 스와이프는 넘기지 않는다 = "끝에서 한 번 더")
+        let touch = null;
+        feed.addEventListener("touchstart", (event) => {
+            const slide = slideOf(event.target);
+            touch = { y: event.touches[0].clientY, bottom: atBottom(slide), top: atTop(slide) };
+        }, { passive: true });
+        feed.addEventListener("touchend", (event) => {
+            if (!touch) return;
+            const dy = event.changedTouches[0].clientY - touch.y;
+            if (dy < -50 && touch.bottom) step(1);
+            else if (dy > 50 && touch.top) step(-1);
+            touch = null;
+        }, { passive: true });
+
+        // 휠·트랙패드: 사연 안이 이미 끝에 닿아 멈춰 있을 때 새로 굴린 경우만 넘긴다.
+        // - 이어지는 휠 입력(연속 틱·관성 스크롤)은 앞 입력과 간격이 짧으므로 넘기지 않는다.
+        // - 휠 리스너가 passive 라 브라우저가 먼저 스크롤한 뒤 리스너가 불린다. 그래서 이번 입력으로 끝에 닿은 경우를
+        //   거르려고, 이번 입력의 scroll 이벤트까지 받은 뒤(잠시 후) 사연 안이 움직였는지 보고 판단한다.
+        let lastInnerScroll = 0;
+        let lastWheel = 0;
+        feed.addEventListener("scroll", (event) => {
+            if (event.target !== feed) lastInnerScroll = Date.now();
+        }, { capture: true, passive: true });
+        feed.addEventListener("wheel", (event) => {
+            const now = Date.now();
+            const newGesture = now - lastWheel > 400;
+            lastWheel = now;
+            if (!newGesture || Math.abs(event.deltaY) < 4) return;
+            const slide = slideOf(event.target);
+            const direction = event.deltaY > 0 ? 1 : -1;
+            setTimeout(() => {
+                if (Date.now() - lastInnerScroll < 300) return; // 이번 입력(또는 직전)에 사연 안이 움직였다
+                if (direction > 0 && (atBottom(slide) || isShowingStatus())) step(1);
+                else if (direction < 0 && (atTop(slide) || isShowingStatus())) step(-1);
+            }, 80);
+        }, { passive: true });
+
+        // 데스크톱: PageUp/PageDown 으로 한 장씩 넘긴다 (화살표는 사연 안 스크롤)
         document.addEventListener("keydown", (event) => {
             if (document.body.classList.contains("sheet-open")) return;
             if (event.target.closest("input, textarea, select, [contenteditable]")) return;
-            const step = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[event.key];
-            if (!step) return;
+            const direction = { PageDown: 1, PageUp: -1 }[event.key];
+            if (!direction) return;
             event.preventDefault();
-            feed.scrollBy({ top: step * feed.clientHeight, behavior: "smooth" });
+            step(direction);
         });
 
-        // 댓글 페이지를 넘겼거나 방금 노래를 남겼으면 노래 댓글 시트를 열어 둔다
-        const openOnLoad = feed.querySelector(".feed-item[data-open-comments] [data-comments-sheet]");
-        if (openOnLoad) openSheet(openOnLoad);
+        // 댓글 페이지를 넘겼거나 방금 노래를 남겼으면 사연 안을 노래 댓글 위치까지 내려 둔다
+        const openOnLoad = feed.querySelector(".feed-item[data-open-comments]");
+        if (openOnLoad) {
+            const slide = openOnLoad.querySelector("[data-slide]");
+            const target = openOnLoad.querySelector("[data-view-toggle]") ?? openOnLoad.querySelector(".comments");
+            if (slide && target) slide.scrollTop = target.offsetTop - 8;
+        }
     }
 
     document.addEventListener("keydown", (event) => {
@@ -226,11 +329,6 @@
             event.preventDefault();
             const index = playButton.dataset.queueIndex === undefined ? -1 : Number(playButton.dataset.queueIndex);
             toggle(playButton.dataset.src, index < 0 ? null : playButton.closest(".feed-item"), index);
-            return;
-        }
-        const commentsOpen = event.target.closest("[data-comments-open]");
-        if (commentsOpen) {
-            openSheet(commentsOpen.closest(".feed-item").querySelector("[data-comments-sheet]"));
             return;
         }
         const viewToggle = event.target.closest("[data-view-toggle]");
