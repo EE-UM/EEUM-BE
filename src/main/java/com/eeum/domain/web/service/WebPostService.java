@@ -9,10 +9,15 @@ import com.eeum.domain.posts.exception.PostsNotFoundException;
 import com.eeum.domain.posts.repository.PostsRandomShakeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
 import com.eeum.domain.posts.service.PostsService;
+import com.eeum.domain.web.dto.WebMyPostView;
 import com.eeum.domain.web.dto.WebPostView;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class WebPostService {
 
     public static final int COMMENT_PAGE_SIZE = 50;
+    /**
+     * 피드에서 이미 본 사연으로 제외하는 최대 개수. 클라이언트는 최근 것부터 이만큼만 보낸다.
+     */
+    public static final int FEED_EXCLUDE_LIMIT = 100;
 
     private final PostsService postsService;
     private final CommentRepository commentRepository;
@@ -39,6 +48,31 @@ public class WebPostService {
             // 차단 목록이 없으므로 아무 사용자와도 겹치지 않는 0 을 넘긴다 (NOT IN 빈 목록 회피, PostsService 와 동일)
             .or(() -> postsRepository.findRandomActivePostExcludingUserIds(List.of(0L))
                 .map(Posts::getId));
+    }
+
+    /**
+     * 내가 쓴 사연 목록 (삭제된 사연 제외), 최신 글부터. 앱 내 사연과 같은 {@link PostsService#getMyPosts} 를 쓴다.
+     */
+    public List<WebMyPostView> myPosts(Long userId) {
+        return postsService.getMyPosts(userId).getMyPostResponses().stream()
+            .map(WebMyPostView::from)
+            .sorted(Comparator.comparing(WebMyPostView::postId).reversed()) // TSID 는 시간순
+            .toList();
+    }
+
+    /**
+     * 피드에 이어 붙일 다음 사연을 고른다. 이미 본 사연({@code seenPostIds}, 최대 {@link #FEED_EXCLUDE_LIMIT}개)은 빼고,
+     * 랜덤 풀에 남은 게 없거나 Redis 장애면 DB 에서 고른다. 진행 중인 사연을 모두 봤으면 비어 있다.
+     */
+    public Optional<Long> pickNextFeedPostId(Collection<Long> seenPostIds) {
+        Set<Long> seen = seenPostIds.stream()
+            .filter(Objects::nonNull)
+            .limit(FEED_EXCLUDE_LIMIT)
+            .collect(Collectors.toUnmodifiableSet());
+        return postsRandomShakeRepository
+            .pickRandomPostIdExcluding(seen, seen.size() + PostsService.MAX_SHAKE_ATTEMPTS)
+            // NOT IN 빈 목록 회피: 존재하지 않는 0 을 넘긴다
+            .or(() -> postsRepository.findRandomActivePostIdExcludingIds(seen.isEmpty() ? List.of(0L) : seen));
     }
 
     /**

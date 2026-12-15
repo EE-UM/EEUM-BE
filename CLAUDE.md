@@ -61,7 +61,8 @@ com.eeum/
 │   │                  #   AdminPostService: 삭제/복구는 PostsDeletionService + 같은 TX 에서 admin_audit_log 기록(사유 필수)
 │   │                  #   AdminPostQueryRepository: 삭제 글 포함 조회용 네이티브 쿼리, AdminControllerAdvice: 관리자 에러 페이지
 │   ├── web/           # eeum.site 공개 웹(Thymeleaf) — `/` 랜덤 사연 리다이렉트, `/p/{postId}` 게시글(OG 태그, 누구나),
-│   │                  #   `/w/**` 카카오 로그인·가입(약관+닉네임)·노래 댓글·사연 쓰기 (CommentService/PostsService 재사용)
+│   │                  #   게시글은 릴스형 피드(한 장씩 스와이프, scroll-snap) — 다음 사연은 `/p/next?exclude=`가 조각(feedItem)으로 반환(본 사연 제외, 없으면 204)
+│   │                  #   `/w/**` 카카오 로그인·가입(약관+닉네임)·노래 댓글·사연 쓰기·내 사연(`/w/me`) (CommentService/PostsService 재사용)
 │   │                  #   dev(/dev 접두어) 대응을 위해 리다이렉트·정적 리소스는 상대 경로(`base`) 사용, 작성자 식별 정보 비노출
 │   │                  #   결과 안내는 플래시 대신 `?notice=<코드>`(dev 에서 플래시 대상 경로가 어긋남)
 │   ├── posts/         # 게시물 CRUD, 흔들기(Redis 랜덤 풀), Apple Music 검색

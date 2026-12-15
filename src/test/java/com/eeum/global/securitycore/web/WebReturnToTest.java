@@ -13,6 +13,7 @@ class WebReturnToTest {
         assertThat(WebReturnTo.isAllowed("/")).isTrue();
         assertThat(WebReturnTo.isAllowed("/p/900000000000000204")).isTrue();
         assertThat(WebReturnTo.isAllowed("/w/write")).isTrue();
+        assertThat(WebReturnTo.isAllowed("/w/me")).isTrue();
         assertThat(WebReturnTo.isAllowed("//evil.com")).isFalse();
         assertThat(WebReturnTo.isAllowed("https://evil.com")).isFalse();
         assertThat(WebReturnTo.isAllowed("/p/1/../../admin")).isFalse();

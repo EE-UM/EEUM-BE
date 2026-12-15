@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{web/fragments/layout :: assets}"></th:block>
+    <title>내 사연 · 이음</title>
+    <meta name="robots" content="noindex">
+</head>
+<body>
+<th:block th:replace="~{web/fragments/layout :: topbar}"></th:block>
+
+<main class="page my-posts">
+    <h1 class="my-posts-title">내 사연 <span th:text="${#lists.size(posts)}">0</span></h1>
+
+    <div class="my-posts-empty" th:if="${#lists.isEmpty(posts)}">
+        <p>아직 쓴 사연이 없어요.</p>
+        <a class="nav-pill nav-pill-dark" th:href="|${base}w/write|">사연 쓰기</a>
+    </div>
+
+    <ul class="my-post-list" th:unless="${#lists.isEmpty(posts)}">
+        <li th:each="post : ${posts}">
+            <a class="my-post" th:href="|${base}p/${post.postId}|">
+                <img class="my-post-art" th:if="${post.artworkUrl}" th:src="${post.artworkUrl}" alt="" loading="lazy">
+                <span class="my-post-art" th:unless="${post.artworkUrl}"></span>
+                <span class="my-post-text">
+                    <span class="my-post-name" th:text="${post.title}">사연 제목</span>
+                    <span class="my-post-meta">
+                        <span class="my-post-status" th:classappend="${post.completed} ? 'is-completed'"
+                              th:text="${post.completed} ? '완성' : '진행 중'">진행 중</span>
+                        <span th:text="|노래 ${post.commentCount}곡|">노래 0곡</span>
+                    </span>
+                </span>
+            </a>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

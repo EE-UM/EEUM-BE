@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -108,6 +109,34 @@ public class PostsRandomShakeRepository {
             .filter(Objects::nonNull)
             .filter(dto -> !blockedUserIds.contains(dto.writerId()))
             .findFirst();
+    }
+
+    /**
+     * 이미 본 게시글을 빼고 랜덤 풀에서 하나 고른다 (공개 웹 피드). 풀에서 {@code candidateSize}개를 한 번에 뽑아 거르므로,
+     * 제외 목록 크기보다 크게 주면 풀에 남은 게시글이 있을 때 반드시 찾는다. 남은 게 없거나 Redis 장애면 비어 있다.
+     */
+    public Optional<Long> pickRandomPostIdExcluding(Set<Long> excludedPostIds, int candidateSize) {
+        return redisGuard.call(RedisFeature.SHAKE_POOL,
+            () -> pickRandomPostIdExcludingFromRedis(excludedPostIds, candidateSize),
+            Optional::empty);
+    }
+
+    private Optional<Long> pickRandomPostIdExcludingFromRedis(Set<Long> excludedPostIds,
+        int candidateSize) {
+        Set<String> postIds = redisTemplate.opsForSet()
+            .distinctRandomMembers(candidatesKey(), candidateSize);
+        if (postIds == null || postIds.isEmpty()) {
+            return Optional.empty();
+        }
+        // 반환 Set 의 순서가 고르지 않을 수 있으므로 남은 후보 중에서 다시 무작위로 고른다
+        List<Long> candidates = postIds.stream()
+            .map(Long::valueOf)
+            .filter(id -> !excludedPostIds.contains(id))
+            .toList();
+        if (candidates.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(candidates.get(ThreadLocalRandom.current().nextInt(candidates.size())));
     }
 
     private String serialize(ShowRandomStoryOnShakeResponse dto) {

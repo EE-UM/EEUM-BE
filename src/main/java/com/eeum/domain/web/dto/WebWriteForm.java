@@ -25,8 +25,8 @@ public record WebWriteForm(
 
     public static final int TITLE_MAX_LENGTH = 50;
     public static final int CONTENT_MAX_LENGTH = 200;
-    public static final List<Long> LIMIT_OPTIONS = List.of(10L, 20L, 30L, 50L, 100L);
-    public static final long DEFAULT_LIMIT = 20L;
+    public static final List<Long> LIMIT_OPTIONS = List.of(3L, 4L, 5L, 10L, 20L, 30L, 50L, 100L);
+    public static final long DEFAULT_LIMIT = 5L;
 
     public static WebWriteForm empty() {
         return new WebWriteForm("", "", WebMusic.empty(), CompletionType.AUTO_COMPLETION,

@@ -88,7 +88,7 @@ public record WebPostView(
     /**
      * Apple Music 검색 시 300x300 으로 저장한 아트워크를 히어로 영역(최대 432px)에 맞게 600x600 으로 요청한다.
      */
-    static String upscaleArtwork(String artworkUrl) {
+    public static String upscaleArtwork(String artworkUrl) {
         return artworkUrl == null ? null : artworkUrl.replace("300x300bb", "600x600bb");
     }
 
