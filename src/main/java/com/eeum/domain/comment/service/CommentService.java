@@ -10,7 +10,7 @@ import com.eeum.domain.comment.event.FirstCommentCreatedEvent;
 import com.eeum.domain.comment.event.HalfCommentReachedEvent;
 import com.eeum.domain.comment.exception.AlreadyFinishedPostException;
 import com.eeum.domain.comment.exception.DuplicateMusicException;
-import com.eeum.domain.comment.producer.CommentProducer;
+import com.eeum.domain.comment.producer.CommentPublisher;
 import com.eeum.domain.comment.repository.CommentCountRepository;
 import com.eeum.domain.comment.repository.CommentRepository;
 import com.eeum.domain.posts.entity.Posts;
@@ -44,7 +44,7 @@ public class CommentService {
     private final PostsRepository postsRepository;
     private final UserRepository userRepository;
 
-    private final CommentProducer commentProducer;
+    private final CommentPublisher commentPublisher;
     private final PostsRandomShakeRepository postsRandomShakeRepository;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -71,7 +71,7 @@ public class CommentService {
                         // 완성된 사연은 흔들기·웹 랜덤 풀에서 뺀다
                         postsRandomShakeRepository.removeCandidate(
                             String.valueOf(postForValidate.getId()));
-                        commentProducer.sendCompletedPost(postForValidate.getId());
+                        commentPublisher.sendCompletedPost(postForValidate.getId());
                     }
                 });
         }
@@ -107,9 +107,8 @@ public class CommentService {
     }
 
     /**
-     * 작성자가 아닌 사용자의 댓글로 첫 댓글·절반·목표 달성 시점에 도달하면 알림 이벤트를 발행한다.
-     * 절반은 목표치의 올림이며, 첫 댓글(1개)이나 목표 달성과 겹치는 작은 목표치에서는 보내지 않는다.
-     * 목표치가 1이면 목표 달성 알림만 보낸다.
+     * 작성자가 아닌 사용자의 댓글로 첫 댓글·절반·목표 달성 시점에 도달하면 알림 이벤트를 발행한다. 절반은 목표치의 올림이며, 첫 댓글(1개)이나 목표 달성과 겹치는 작은
+     * 목표치에서는 보내지 않는다. 목표치가 1이면 목표 달성 알림만 보낸다.
      */
     private void publishPushAlarmEvent(UserPrincipal userPrincipal, CommentCount commentCount,
         Posts post) {
