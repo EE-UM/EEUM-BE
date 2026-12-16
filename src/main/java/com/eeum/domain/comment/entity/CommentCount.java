@@ -1,8 +1,13 @@
 package com.eeum.domain.comment.entity;
 
 import com.eeum.domain.comment.exception.AlreadyFinishedPostException;
-import jakarta.persistence.*;
-import lombok.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Table(name = "comment_count")
 @Entity
@@ -15,10 +20,6 @@ public class CommentCount {
     private Long postId;
     private Long commentCount;
     private Long commentCountLimit;
-
-    @Version
-    @Column(nullable = false)
-    private Long version;
 
     public static CommentCount of(Long postId, Long count, Long commentCountLimit) {
         CommentCount commentCount = new CommentCount();
@@ -41,9 +42,6 @@ public class CommentCount {
         }
     }
 
-    /**
-     * 목표 댓글 수의 절반 (올림).
-     */
     public long halfOfLimit() {
         return (commentCountLimit + 1) / 2;
     }
