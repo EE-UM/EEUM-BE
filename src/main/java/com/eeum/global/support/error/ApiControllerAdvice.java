@@ -1,5 +1,7 @@
 package com.eeum.global.support.error;
 
+import com.eeum.domain.campaign.exception.CampaignCardNotFoundException;
+import com.eeum.domain.campaign.exception.ForbiddenCampaignMessageException;
 import com.eeum.domain.comment.exception.AlreadyFinishedPostException;
 import com.eeum.domain.comment.exception.DuplicateMusicException;
 import com.eeum.global.support.error.exception.CoreApiException;
@@ -103,6 +105,17 @@ public class ApiControllerAdvice {
     log.info("DuplicateMusicException 발생: {}", e.getMessage());
 
     return toResponse(ErrorType.DUPLICATED_MUSIC);
+  }
+
+  @ExceptionHandler(CampaignCardNotFoundException.class)
+  public ResponseEntity<ApiResponse<?>> handleCampaignCardNotFoundException() {
+    return toResponse(ErrorType.NOT_FOUND);
+  }
+
+  @ExceptionHandler(ForbiddenCampaignMessageException.class)
+  public ResponseEntity<ApiResponse<?>> handleForbiddenCampaignMessageException() {
+    log.info("ForbiddenCampaignMessageException - 금칙어가 포함된 캠페인 카드를 거절했습니다.");
+    return toResponse(ErrorType.BAD_REQUEST, ForbiddenCampaignMessageException.CODE);
   }
 
   @ExceptionHandler

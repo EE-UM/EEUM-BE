@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.io.Serializable;
 
 /**
  * 웹 사연 작성 폼 (앱 ShareScreen + CompletionSheet 와 같은 범위).
@@ -21,7 +22,7 @@ public record WebWriteForm(
     @NotNull(message = "노래를 골라 주세요.") @Valid WebMusic music,
     @NotNull(message = "마감 방식을 골라 주세요.") CompletionType completionType,
     Long commentCountLimit
-) {
+) implements Serializable {
 
     public static final int TITLE_MAX_LENGTH = 50;
     public static final int CONTENT_MAX_LENGTH = 200;
