@@ -2,9 +2,11 @@ package com.eeum.global.securitycore.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -38,11 +40,13 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
@@ -114,11 +118,79 @@ class WebSecurityConfigTest {
     }
 
     @Test
-    @DisplayName("비로그인으로 글쓰기에 들어가면 돌아올 경로를 담아 로그인으로 보낸다")
-    void write_redirectsToLoginWithNext() throws Exception {
+    @DisplayName("글쓰기 화면은 비로그인으로도 볼 수 있다 (프로모션 카드로 채운 초안 포함)")
+    void write_isPublic() throws Exception {
         mockMvc.perform(get("/w/write"))
-            .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/w/login?next=/w/write"));
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/w/write").param("card", "3"))
+            .andExpect(status().isOk());
+        verify(webPostService).draftFromCampaignCard(3L);
+    }
+
+    private static MockHttpServletRequestBuilder validWriteRequest() {
+        return post("/w/write")
+            .param("title", "첫눈 오던 날")
+            .param("content", "")
+            .param("music.albumName", "앨범")
+            .param("music.songName", "Last Christmas")
+            .param("music.artistName", "Wham!")
+            .param("music.artworkUrl", "https://a/1.jpg")
+            .param("music.appleMusicUrl", "https://p/1.m4a")
+            .param("completionType", "AUTO_COMPLETION")
+            .param("commentCountLimit", "5");
+    }
+
+    @Test
+    @DisplayName("비로그인으로 공유하면 초안을 세션에 두고 이어서 발행할 경로를 담아 로그인으로 보낸다")
+    void write_anonymous_savesDraftAndRedirectsToLogin() throws Exception {
+        MvcResult result = mockMvc.perform(validWriteRequest().with(csrf()))
+            .andExpect(redirectedUrl("/w/login?next=/w/write/resume"))
+            .andReturn();
+
+        HttpSession session = result.getRequest().getSession();
+        assertThat(session.getAttribute(WebWriteController.DRAFT_SESSION_KEY)).isNotNull();
+        verify(webPostService, never()).write(any(), any());
+    }
+
+    @Test
+    @DisplayName("가입을 마치지 않은 사용자가 공유하면 초안을 두고 가입 화면으로 보낸다")
+    void write_notOnboarded_savesDraftAndRedirectsToSignup() throws Exception {
+        MvcResult result = mockMvc.perform(validWriteRequest()
+                .with(authentication(webAuthentication(false))).with(csrf()))
+            .andExpect(redirectedUrl("/w/signup"))
+            .andReturn();
+
+        HttpSession session = result.getRequest().getSession();
+        assertThat(session.getAttribute(WebWriteController.DRAFT_SESSION_KEY)).isNotNull();
+        assertThat(session.getAttribute(WebReturnTo.SESSION_KEY)).isEqualTo("/w/write/resume");
+    }
+
+    @Test
+    @DisplayName("가입 후 이어서 발행하면 세션 초안을 한 번만 발행하고 게시글로 보낸다")
+    void resume_publishesDraftOnce() throws Exception {
+        given(webPostService.write(any(), any())).willReturn(9L);
+        MvcResult saved = mockMvc.perform(validWriteRequest().with(csrf())).andReturn();
+        MockHttpSession session = (MockHttpSession) saved.getRequest().getSession();
+
+        mockMvc.perform(get("/w/write/resume").session(session)
+                .with(authentication(webAuthentication(true))))
+            .andExpect(redirectedUrl("/p/9?notice=posted"));
+        verify(webPostService).write(eq(7L),
+            argThat(req -> req.title().equals("첫눈 오던 날") && req.songName().equals("Last Christmas")));
+
+        // 새로고침해도 다시 발행하지 않는다
+        mockMvc.perform(get("/w/write/resume").session(session)
+                .with(authentication(webAuthentication(true))))
+            .andExpect(redirectedUrl("/w/write"));
+        verify(webPostService, times(1)).write(any(), any());
+    }
+
+    @Test
+    @DisplayName("이어서 발행은 비로그인이면 로그인으로 보낸다")
+    void resume_anonymous_redirectsToLogin() throws Exception {
+        mockMvc.perform(get("/w/write/resume"))
+            .andExpect(redirectedUrl("/w/login?next=/w/write/resume"));
     }
 
     @Test

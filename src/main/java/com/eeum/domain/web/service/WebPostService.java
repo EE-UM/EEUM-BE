@@ -1,16 +1,21 @@
 package com.eeum.domain.web.service;
 
+import com.eeum.domain.campaign.entity.CampaignCard;
+import com.eeum.domain.campaign.service.CampaignCardService;
 import com.eeum.domain.comment.entity.Comment;
 import com.eeum.domain.comment.repository.CommentRepository;
 import com.eeum.domain.posts.dto.request.CreatePostRequest;
 import com.eeum.domain.posts.dto.response.ShowRandomStoryOnShakeResponse;
+import com.eeum.domain.posts.entity.CompletionType;
 import com.eeum.domain.posts.entity.Posts;
 import com.eeum.domain.posts.exception.PostsNotFoundException;
 import com.eeum.domain.posts.repository.PostsRandomShakeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
 import com.eeum.domain.posts.service.PostsService;
+import com.eeum.domain.web.dto.WebMusic;
 import com.eeum.domain.web.dto.WebMyPostView;
 import com.eeum.domain.web.dto.WebPostView;
+import com.eeum.domain.web.dto.WebWriteForm;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -36,6 +41,21 @@ public class WebPostService {
     private final CommentRepository commentRepository;
     private final PostsRandomShakeRepository postsRandomShakeRepository;
     private final PostsRepository postsRepository;
+    private final CampaignCardService campaignCardService;
+
+    /**
+     * 연말 프로모션 카드(곡 + 한 줄)로 작성 폼을 채운다. 한 줄은 사연 제목으로, 본문은 비워 둔다.
+     */
+    public Optional<WebWriteForm> draftFromCampaignCard(Long campaignCardId) {
+        return campaignCardService.findVisible(campaignCardId).map(WebPostService::toDraft);
+    }
+
+    private static WebWriteForm toDraft(CampaignCard card) {
+        WebMusic music = new WebMusic(card.getAlbumName(), card.getSongName(), card.getArtistName(),
+            card.getArtworkUrl(), card.getPreviewMusicUrl());
+        return new WebWriteForm(card.getMessage(), "", music, CompletionType.AUTO_COMPLETION,
+            WebWriteForm.DEFAULT_LIMIT);
+    }
 
     /**
      * 비로그인 방문자에게 보여줄 진행 중인 사연 하나를 고른다. 흔들기와 같은 Redis 랜덤 풀을 쓰고, 풀이 비었거나 Redis 장애면

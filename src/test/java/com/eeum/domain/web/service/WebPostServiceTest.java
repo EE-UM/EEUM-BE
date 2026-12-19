@@ -29,6 +29,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
+import com.eeum.domain.campaign.dto.request.CampaignCardCreateRequest;
+import com.eeum.domain.campaign.entity.CampaignCard;
+import com.eeum.domain.campaign.service.CampaignCardService;
+import com.eeum.domain.web.dto.WebWriteForm;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -46,8 +50,24 @@ class WebPostServiceTest {
     private PostsRepository postsRepository;
     @Mock
     private CommentRepository commentRepository;
+    @Mock
+    private CampaignCardService campaignCardService;
     @InjectMocks
     private WebPostService webPostService;
+
+    @Test
+    void 프로모션_카드로_작성_폼을_채운다() {
+        CampaignCard card = new CampaignCardCreateRequest("Last Christmas", "Wham!", "Album",
+            "https://a/1.jpg", "https://p/1.m4a", "첫눈 오던 날").toEntity();
+        given(campaignCardService.findVisible(3L)).willReturn(Optional.of(card));
+
+        WebWriteForm form = webPostService.draftFromCampaignCard(3L).orElseThrow();
+
+        assertThat(form.title()).isEqualTo("첫눈 오던 날");
+        assertThat(form.music().songName()).isEqualTo("Last Christmas");
+        assertThat(form.music().appleMusicUrl()).isEqualTo("https://p/1.m4a");
+        assertThat(form.isCommentCountLimitValid()).isTrue();
+    }
 
     @Test
     void 랜덤_풀에서_사연을_고른다() {
