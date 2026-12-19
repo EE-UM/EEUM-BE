@@ -22,8 +22,9 @@ public interface CampaignCardRepository extends JpaRepository<CampaignCard, Long
 
     /**
      * 한 줄에 들어 있는 금칙어 수 (부분 일치). 금칙어 목록은 사연 스팸 필터와 같은 forbidden_words 를 쓴다.
+     * 빈 문자열 금칙어는 모든 문장에 걸리므로 제외한다.
      */
     @Query(value = "select count(*) from forbidden_words f "
-        + "where :text like concat('%', f.word, '%')", nativeQuery = true)
+        + "where f.word <> '' and :text like concat('%', f.word, '%')", nativeQuery = true)
     long countForbiddenWordsIn(@Param("text") String text);
 }
