@@ -56,9 +56,11 @@ public class CommentService {
             .orElseThrow(() -> new IllegalArgumentException("Can't find Post Entity."));
         validatePostAvailableStatus(commentCount, postForValidate);
         validateDuplicateMusic(request, postForValidate);
+
+//        commentCount.increaseOrThrow();
+        commentCountRepository.increase(request.postId());
         Comment comment = createComment(userPrincipal, request);
         commentRepository.save(comment);
-        commentCount.increaseOrThrow();
 
         publishPushAlarmEvent(userPrincipal, commentCount, postForValidate);
 
