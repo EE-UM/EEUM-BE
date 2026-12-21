@@ -15,7 +15,7 @@ public record CampaignCardCreateRequest(
     @NotBlank @Size(max = 512) @Pattern(regexp = "^https://.+") String artworkUrl,
     @NotBlank @Size(max = 512) @Pattern(regexp = "^https://.+") String previewMusicUrl,
     @NotBlank(message = "한 줄을 남겨 주세요.")
-    @Size(max = CampaignCard.MESSAGE_MAX_LENGTH, message = "한 줄은 50자까지 쓸 수 있어요.")
+    @Size(max = CampaignCard.MESSAGE_MAX_LENGTH, message = "한 줄은 70자까지 쓸 수 있어요.")
     String message
 ) {
 
