@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CampaignCard {
 
-    public static final int MESSAGE_MAX_LENGTH = 50;
+    public static final int MESSAGE_MAX_LENGTH = 70;
 
     @Id
     @Tsid

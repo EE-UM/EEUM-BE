@@ -44,7 +44,8 @@ public class WebPostService {
     private final CampaignCardService campaignCardService;
 
     /**
-     * 연말 프로모션 카드(곡 + 한 줄)로 작성 폼을 채운다. 한 줄은 사연 제목으로, 본문은 비워 둔다.
+     * 연말 프로모션 카드(곡 + 한 줄)로 작성 폼을 채운다. 한 줄이 제목 길이({@link WebWriteForm#TITLE_MAX_LENGTH}) 안이면
+     * 제목으로, 넘으면(카드는 70자까지) 본문으로 넣고 제목은 비워 둔다.
      */
     public Optional<WebWriteForm> draftFromCampaignCard(Long campaignCardId) {
         return campaignCardService.findVisible(campaignCardId).map(WebPostService::toDraft);
@@ -53,8 +54,10 @@ public class WebPostService {
     private static WebWriteForm toDraft(CampaignCard card) {
         WebMusic music = new WebMusic(card.getAlbumName(), card.getSongName(), card.getArtistName(),
             card.getArtworkUrl(), card.getPreviewMusicUrl());
-        return new WebWriteForm(card.getMessage(), "", music, CompletionType.AUTO_COMPLETION,
-            WebWriteForm.DEFAULT_LIMIT);
+        String message = card.getMessage();
+        boolean fitsTitle = message.length() <= WebWriteForm.TITLE_MAX_LENGTH;
+        return new WebWriteForm(fitsTitle ? message : "", fitsTitle ? "" : message, music,
+            CompletionType.AUTO_COMPLETION, WebWriteForm.DEFAULT_LIMIT);
     }
 
     /**

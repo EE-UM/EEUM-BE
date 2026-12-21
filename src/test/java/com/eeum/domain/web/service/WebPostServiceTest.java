@@ -70,6 +70,19 @@ class WebPostServiceTest {
     }
 
     @Test
+    void 제목보다_긴_한_줄은_본문으로_채운다() {
+        String message = "가".repeat(WebWriteForm.TITLE_MAX_LENGTH + 1);
+        CampaignCard card = new CampaignCardCreateRequest("Last Christmas", "Wham!", "Album",
+            "https://a/1.jpg", "https://p/1.m4a", message).toEntity();
+        given(campaignCardService.findVisible(3L)).willReturn(Optional.of(card));
+
+        WebWriteForm form = webPostService.draftFromCampaignCard(3L).orElseThrow();
+
+        assertThat(form.title()).isEmpty();
+        assertThat(form.content()).isEqualTo(message);
+    }
+
+    @Test
     void 랜덤_풀에서_사연을_고른다() {
         given(postsRandomShakeRepository.pickRandomExcludingInOneShot(Set.of(),
             PostsService.MAX_SHAKE_ATTEMPTS))
