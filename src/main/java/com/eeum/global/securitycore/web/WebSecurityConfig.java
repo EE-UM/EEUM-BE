@@ -37,6 +37,7 @@ public class WebSecurityConfig {
     public static final String SECURITY_CONTEXT_KEY = "EEUM_WEB_SECURITY_CONTEXT";
     static final String LOGIN_PATH = "/w/login";
     static final String LOGIN_ERROR_PATH = "/w/login/error";
+    static final String WRITE_PATH = "/w/write";
 
     private final WebOidcUserService webOidcUserService;
 
@@ -72,6 +73,8 @@ public class WebSecurityConfig {
         RedirectStrategy redirectStrategy = new DefaultRedirectStrategy();
         http.authorizeHttpRequests(auth -> auth
             .requestMatchers("/", "/p/**", "/web/**", LOGIN_PATH, LOGIN_ERROR_PATH).permitAll()
+            // 작성 화면은 가입 전에도 쓸 수 있고, 공유 시 컨트롤러가 초안을 저장한 뒤 로그인으로 보낸다
+            .requestMatchers(WRITE_PATH).permitAll()
             .anyRequest().authenticated()
         );
         http.oauth2Login(oauth2 -> oauth2

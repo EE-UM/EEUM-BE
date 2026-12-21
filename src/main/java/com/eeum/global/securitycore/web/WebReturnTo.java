@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 public final class WebReturnTo {
 
     static final String SESSION_KEY = "EEUM_WEB_RETURN_TO";
-    private static final Pattern ALLOWED = Pattern.compile("^/(p/\\d{1,19}|w/write|w/me)?$");
+    private static final Pattern ALLOWED = Pattern.compile("^/(p/\\d{1,19}|w/write|w/write/resume|w/me)?$");
     private static final String DEFAULT = "/";
 
     private WebReturnTo() {
