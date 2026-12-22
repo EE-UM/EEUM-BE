@@ -18,6 +18,7 @@ import com.eeum.domain.posts.repository.PostsRandomShakeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
 import com.eeum.domain.user.entity.User;
 import com.eeum.domain.user.repository.UserRepository;
+import com.eeum.global.analytics.AnalyticsPublisher;
 import com.eeum.global.securitycore.token.UserPrincipal;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,7 @@ public class CommentService {
     private final CommentPublisher commentPublisher;
     private final PostsRandomShakeRepository postsRandomShakeRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AnalyticsPublisher analyticsPublisher;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CommentResponse create(UserPrincipal userPrincipal, CommentCreateRequest request) {
@@ -69,9 +71,12 @@ public class CommentService {
             commentCount.getCommentCountLimit());
 
         publishPushAlarmEvent(userPrincipal, increased, postForValidate);
+        analyticsPublisher.commentCreated(userPrincipal.getId(), request.postId(), increasedCount,
+            userPrincipal.getId().equals(postForValidate.getUserId()));
 
         if (increased.hitLimit()) {
             postForValidate.updateIsCompleted();
+            analyticsPublisher.postCompleted(postForValidate.getUserId(), request.postId(), true);
             TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
                     @Override

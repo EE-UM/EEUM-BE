@@ -29,7 +29,7 @@
         <div class="write-card">
             <input class="write-title" name="title" type="text" th:value="${form.title}"
                    th:maxlength="${titleMaxLength}" placeholder="사연의 제목을 작성해 주세요" aria-label="제목" required>
-            <textarea class="write-content" name="content" th:maxlength="${contentMaxLength}"
+            <textarea class="write-content ph-mask" name="content" th:maxlength="${contentMaxLength}"
                       th:text="${form.content}" aria-label="사연"
                       placeholder="200자 이내로 자유롭게 공유하고싶은 사연을 작성해주세요" data-counter-source></textarea>
         </div>

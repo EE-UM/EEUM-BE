@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import com.eeum.domain.user.entity.Status;
 import com.eeum.domain.user.entity.User;
 import com.eeum.domain.user.repository.UserRepository;
+import com.eeum.global.analytics.AnalyticsPublisher;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +16,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class WebUserServiceTest {
+
+    @Mock
+    private AnalyticsPublisher analyticsPublisher;
 
     @Mock
     private UserRepository userRepository;

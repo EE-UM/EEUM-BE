@@ -7,6 +7,7 @@ import com.eeum.domain.user.dto.request.IdTokenRequest;
 import com.eeum.domain.user.dto.response.LoginResponse;
 import com.eeum.domain.user.entity.User;
 import com.eeum.domain.user.repository.UserRepository;
+import com.eeum.global.analytics.AnalyticsPublisher;
 import com.eeum.global.securitycore.jwt.JWTUtil;
 import com.eeum.global.securitycore.oidc.OidcProviderFactory;
 import com.eeum.global.securitycore.oidc.Provider;
@@ -24,6 +25,9 @@ class UserServiceTest {
 
     @InjectMocks
     private UserService userService;
+
+    @Mock
+    private AnalyticsPublisher analyticsPublisher;
 
     @Mock
     private UserRepository userRepository;

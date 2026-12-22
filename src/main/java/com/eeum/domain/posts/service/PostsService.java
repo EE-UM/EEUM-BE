@@ -38,6 +38,7 @@ import com.eeum.domain.posts.repository.PostsRandomShakeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
 import com.eeum.domain.user.entity.User;
 import com.eeum.domain.user.repository.UserRepository;
+import com.eeum.global.analytics.AnalyticsPublisher;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.Duration;
 import java.util.Collection;
@@ -75,6 +76,7 @@ public class PostsService {
     private final PostsDeletionService postsDeletionService;
 
     private final SpamFilterPublisher spamFilterPublisher;
+    private final AnalyticsPublisher analyticsPublisher;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CreatePostResponse createPost(Long userId, CreatePostRequest createPostRequest) {
@@ -96,6 +98,8 @@ public class PostsService {
         publishSpamFilter(posts);
 
         createPostsCommentCount(createPostRequest, posts);
+        analyticsPublisher.postCreated(userId, posts.getId(),
+            createPostRequest.completionType().name());
 
         return CreatePostResponse.of(posts.getId(), userId);
     }
@@ -140,6 +144,7 @@ public class PostsService {
                 blockedUserIds,
                 MAX_SHAKE_ATTEMPTS)
             .orElseGet(() -> pickRandomFromDatabase(blockedUserIds));
+        analyticsPublisher.postShaken(userId, showRandomStoryOnShakeResponse.postId());
         return showRandomStoryOnShakeResponse;
     }
 
@@ -205,6 +210,9 @@ public class PostsService {
             .orElseThrow(
                 () -> new IllegalArgumentException("Can't find a post written by the userId."));
 
+        if (!posts.getIsCompleted()) {
+            analyticsPublisher.postCompleted(userId, postId, false);
+        }
         posts.updateIsCompleted();
         // 완성된 사연은 더 이상 노래를 받지 않으므로 흔들기·웹 랜덤 풀에서 뺀다
         removeFromRandomPoolAfterCommit(posts.getId());

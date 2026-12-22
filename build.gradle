@@ -28,6 +28,9 @@ dependencies {
     // FCM
     implementation 'com.google.firebase:firebase-admin:9.11.0'
 
+    // PostHog (제품 분석)
+    implementation 'com.posthog:posthog-server:2.32.0'
+
     // TSID
     implementation 'io.hypersistence:hypersistence-utils-hibernate-71:3.15.2'
 
