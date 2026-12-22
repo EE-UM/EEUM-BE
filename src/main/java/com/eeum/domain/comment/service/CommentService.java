@@ -62,11 +62,15 @@ public class CommentService {
         Comment comment = createComment(userPrincipal, request);
         commentRepository.save(comment);
 
-        publishPushAlarmEvent(userPrincipal, commentCount, postForValidate);
-
-        commentCount = commentCountRepository.findByPostId(request.postId())
+        // 증가 UPDATE 의 행 잠금이 커밋까지 유지되므로, 여기서 읽은 값은 이 댓글이 만든 댓글 수다
+        long increasedCount = commentCountRepository.findCurrentCount(request.postId())
             .orElseThrow(() -> new IllegalArgumentException("Can't find CommentCount Entity."));
-        if (commentCount.hitLimit()) {
+        CommentCount increased = CommentCount.of(request.postId(), increasedCount,
+            commentCount.getCommentCountLimit());
+
+        publishPushAlarmEvent(userPrincipal, increased, postForValidate);
+
+        if (increased.hitLimit()) {
             postForValidate.updateIsCompleted();
             TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {

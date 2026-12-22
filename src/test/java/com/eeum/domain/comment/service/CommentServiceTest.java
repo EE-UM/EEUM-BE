@@ -106,6 +106,7 @@ class CommentServiceTest {
 
         given(commentCountRepository.findByPostId(POST_ID)).willReturn(Optional.of(commentCount));
         given(postsRepository.findById(POST_ID)).willReturn(Optional.of(post));
+        givenIncreasedTo(2L);
         given(commentRepository.save(any(Comment.class))).willAnswer(inv -> inv.getArgument(0));
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(user));
 
@@ -148,6 +149,23 @@ class CommentServiceTest {
             .hasMessageContaining("comment_limit_reached");
 
         verify(commentRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("검증 통과 후 동시 댓글로 한도가 먼저 차 증가에 실패하면 댓글을 저장하지 않는다")
+    void create_throwsWhenIncreaseFails() {
+        given(commentCountRepository.findByPostId(POST_ID)).willReturn(
+            Optional.of(CommentCount.of(POST_ID, 4L, 5L)));
+        given(postsRepository.findById(POST_ID)).willReturn(
+            Optional.of(createPost("포스트앨범", "포스트아티스트", false)));
+        given(commentCountRepository.increase(POST_ID)).willReturn(0);
+
+        assertThatThrownBy(
+            () -> commentService.create(createOtherUserPrincipal(), otherMusicRequest()))
+            .isInstanceOf(AlreadyFinishedPostException.class);
+
+        verify(commentRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -229,7 +247,7 @@ class CommentServiceTest {
         commentService.delete(USER_ID, commentId);
 
         verify(commentRepository).softDelete(commentId);
-        assertThat(commentCount.getCommentCount()).isEqualTo(2L);
+        verify(commentCountRepository).decrease(POST_ID);
     }
 
     @Test
@@ -262,6 +280,7 @@ class CommentServiceTest {
         try {
             given(commentCountRepository.findByPostId(POST_ID)).willReturn(
                 Optional.of(CommentCount.of(POST_ID, countAfter - 1, limit)));
+            givenIncreasedTo(countAfter);
             given(postsRepository.findById(POST_ID)).willReturn(
                 Optional.of(createPost("포스트앨범", "포스트아티스트", false)));
 
@@ -292,10 +311,12 @@ class CommentServiceTest {
         try {
             given(commentCountRepository.findByPostId(POST_ID)).willReturn(
                 Optional.of(CommentCount.of(POST_ID, 4L, 5L)));
+            givenIncreasedTo(5L);
             Posts post = createPost("포스트앨범", "포스트아티스트", false);
             given(postsRepository.findById(POST_ID)).willReturn(Optional.of(post));
 
             commentService.create(createOtherUserPrincipal(), otherMusicRequest());
+            assertThat(post.getIsCompleted()).isTrue();
             verify(postsRandomShakeRepository, never()).removeCandidate(any());
 
             TransactionSynchronizationManager.getSynchronizations()
@@ -313,6 +334,7 @@ class CommentServiceTest {
         try {
             given(commentCountRepository.findByPostId(POST_ID)).willReturn(
                 Optional.of(CommentCount.of(POST_ID, 4L, 5L)));
+            givenIncreasedTo(5L);
             given(postsRepository.findById(POST_ID)).willReturn(
                 Optional.of(createPost("포스트앨범", "포스트아티스트", false)));
 
@@ -322,6 +344,11 @@ class CommentServiceTest {
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
+    }
+
+    private void givenIncreasedTo(long count) {
+        given(commentCountRepository.increase(POST_ID)).willReturn(1);
+        given(commentCountRepository.findCurrentCount(POST_ID)).willReturn(Optional.of(count));
     }
 
     private UserPrincipal createOtherUserPrincipal() {
