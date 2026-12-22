@@ -9,8 +9,10 @@ import com.eeum.global.support.error.exception.ExternalApiTimeoutException;
 import com.eeum.global.support.error.exception.OutboundRateLimitException;
 import com.eeum.global.support.response.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import java.sql.SQLException;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,115 +27,125 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @io.swagger.v3.oas.annotations.Hidden
 public class ApiControllerAdvice {
 
-  @ExceptionHandler
-  public ResponseEntity<ApiResponse<?>> handleCoreApiException(CoreApiException e) {
-    ErrorType errorType = e.getErrorType();
-    HttpStatus status = HttpStatus.valueOf(errorType.getStatusCode());
+    @ExceptionHandler
+    public ResponseEntity<ApiResponse<?>> handleCoreApiException(CoreApiException e) {
+        ErrorType errorType = e.getErrorType();
+        HttpStatus status = HttpStatus.valueOf(errorType.getStatusCode());
 
-    if (status.is5xxServerError()) {
-      log.error("서버 오류 - code: {}, message: {}, data: {}", errorType.getCode(),
-          errorType.getMessage(), e.getData());
+        if (status.is5xxServerError()) {
+            log.error("서버 오류 - code: {}, message: {}, data: {}", errorType.getCode(),
+                errorType.getMessage(), e.getData());
+        }
+        if (status.is4xxClientError()) {
+            log.warn("클라이언트 오류 - code: {}, message: {}, data: {}", errorType.getCode(),
+                errorType.getMessage(), e.getData());
+        }
+
+        return toResponse(errorType, e.getData());
     }
-    if (status.is4xxClientError()) {
-      log.warn("클라이언트 오류 - code: {}, message: {}, data: {}", errorType.getCode(),
-          errorType.getMessage(), e.getData());
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<?>> handleMethodNotSupported() {
+        log.warn("HttpRequestMethodNotSupportedException - 지원하지 않는 메서드를 사용했습니다.");
+        return toResponse(ErrorType.METHOD_NOT_SUPPORTED);
     }
 
-    return toResponse(errorType, e.getData());
-  }
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<?>> handleNoResourceFoundException(
+        NoResourceFoundException e, HttpServletRequest request
+    ) {
+        log.info("NoResourceFoundException - method: {}, uri: {}",
+            e.getHttpMethod(), request.getRequestURI());
 
-  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-  public ResponseEntity<ApiResponse<?>> handleMethodNotSupported() {
-    log.warn("HttpRequestMethodNotSupportedException - 지원하지 않는 메서드를 사용했습니다.");
-    return toResponse(ErrorType.METHOD_NOT_SUPPORTED);
-  }
+        return toResponse(ErrorType.NOT_FOUND);
+    }
 
-  @ExceptionHandler(NoResourceFoundException.class)
-  public ResponseEntity<ApiResponse<?>> handleNoResourceFoundException(
-      NoResourceFoundException e, HttpServletRequest request
-  ) {
-    log.info("NoResourceFoundException - method: {}, uri: {}",
-        e.getHttpMethod(), request.getRequestURI());
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiResponse<?>> handleMethodArgumentNotValidException(
+        MethodArgumentNotValidException e
+    ) {
+        String detail = e.getBindingResult().getFieldErrors().stream()
+            .map(error -> "%s: %s".formatted(error.getField(), error.getDefaultMessage()))
+            .collect(Collectors.joining(", "));
 
-    return toResponse(ErrorType.NOT_FOUND);
-  }
+        log.info("Validation failed - {}", detail);
 
-  @ExceptionHandler(MethodArgumentNotValidException.class)
-  public ResponseEntity<ApiResponse<?>> handleMethodArgumentNotValidException(
-      MethodArgumentNotValidException e
-  ) {
-    String detail = e.getBindingResult().getFieldErrors().stream()
-        .map(error -> "%s: %s".formatted(error.getField(), error.getDefaultMessage()))
-        .collect(Collectors.joining(", "));
+        return toResponse(ErrorType.VALIDATION_ERROR, detail);
+    }
 
-    log.info("Validation failed - {}", detail);
+    @ExceptionHandler(OutboundRateLimitException.class)
+    public ResponseEntity<ApiResponse<?>> handleOutboundRateLimitException(
+        OutboundRateLimitException e
+    ) {
 
-    return toResponse(ErrorType.VALIDATION_ERROR, detail);
-  }
+        return toResponse(ErrorType.RETRY_AFTER);
+    }
 
-  @ExceptionHandler(OutboundRateLimitException.class)
-  public ResponseEntity<ApiResponse<?>> handleOutboundRateLimitException(
-      OutboundRateLimitException e
-  ) {
+    @ExceptionHandler(ExternalApiTimeoutException.class)
+    public ResponseEntity<ApiResponse<?>> handleExternalApiTimeoutException(
+        ExternalApiTimeoutException e, HttpServletRequest request
+    ) {
+        log.warn("ExternalApiTimeoutException - uri: {}, message: {}, cause: {}",
+            request.getRequestURI(), e.getMessage(), String.valueOf(e.getCause()));
 
-    return toResponse(ErrorType.RETRY_AFTER);
-  }
+        return toResponse(ErrorType.EXTERNAL_API_TIMEOUT);
+    }
 
-  @ExceptionHandler(ExternalApiTimeoutException.class)
-  public ResponseEntity<ApiResponse<?>> handleExternalApiTimeoutException(
-      ExternalApiTimeoutException e, HttpServletRequest request
-  ) {
-    log.warn("ExternalApiTimeoutException - uri: {}, message: {}, cause: {}",
-        request.getRequestURI(), e.getMessage(), String.valueOf(e.getCause()));
+    @ExceptionHandler(AlreadyFinishedPostException.class)
+    public ResponseEntity<ApiResponse<?>> handleAlreadyFinishedPostException(
+        AlreadyFinishedPostException e
+    ) {
+        log.info("AlreadyFinishedPostException 발생: {}", e.getMessage());
 
-    return toResponse(ErrorType.EXTERNAL_API_TIMEOUT);
-  }
+        return toResponse(ErrorType.ALREADY_FINISHED_POST);
+    }
 
-  @ExceptionHandler(AlreadyFinishedPostException.class)
-  public ResponseEntity<ApiResponse<?>> handleAlreadyFinishedPostException(
-      AlreadyFinishedPostException e
-  ) {
-    log.info("AlreadyFinishedPostException 발생: {}", e.getMessage());
+    @ExceptionHandler(DuplicateMusicException.class)
+    public ResponseEntity<ApiResponse<?>> handleDuplicateMusicException(
+        DuplicateMusicException e
+    ) {
+        log.info("DuplicateMusicException 발생: {}", e.getMessage());
 
-    return toResponse(ErrorType.ALREADY_FINISHED_POST);
-  }
+        return toResponse(ErrorType.DUPLICATED_MUSIC);
+    }
 
-  @ExceptionHandler(DuplicateMusicException.class)
-  public ResponseEntity<ApiResponse<?>> handleDuplicateMusicException(
-      DuplicateMusicException e
-  ) {
-    log.info("DuplicateMusicException 발생: {}", e.getMessage());
+    @ExceptionHandler(CampaignCardNotFoundException.class)
+    public ResponseEntity<ApiResponse<?>> handleCampaignCardNotFoundException() {
+        return toResponse(ErrorType.NOT_FOUND);
+    }
 
-    return toResponse(ErrorType.DUPLICATED_MUSIC);
-  }
+    @ExceptionHandler(ForbiddenCampaignMessageException.class)
+    public ResponseEntity<ApiResponse<?>> handleForbiddenCampaignMessageException() {
+        log.info("ForbiddenCampaignMessageException - 금칙어가 포함된 캠페인 카드를 거절했습니다.");
+        return toResponse(ErrorType.BAD_REQUEST, ForbiddenCampaignMessageException.CODE);
+    }
 
-  @ExceptionHandler(CampaignCardNotFoundException.class)
-  public ResponseEntity<ApiResponse<?>> handleCampaignCardNotFoundException() {
-    return toResponse(ErrorType.NOT_FOUND);
-  }
+    @ExceptionHandler
+    public ResponseEntity<ApiResponse<?>> handleException(Exception e, HttpServletRequest request) {
+        log.error("Unhandled exception - method: {}, uri: {}",
+            request.getMethod(), request.getRequestURI(), e);
 
-  @ExceptionHandler(ForbiddenCampaignMessageException.class)
-  public ResponseEntity<ApiResponse<?>> handleForbiddenCampaignMessageException() {
-    log.info("ForbiddenCampaignMessageException - 금칙어가 포함된 캠페인 카드를 거절했습니다.");
-    return toResponse(ErrorType.BAD_REQUEST, ForbiddenCampaignMessageException.CODE);
-  }
+        return toResponse(ErrorType.DEFAULT_ERROR);
+    }
 
-  @ExceptionHandler
-  public ResponseEntity<ApiResponse<?>> handleException(Exception e, HttpServletRequest request) {
-    log.error("Unhandled exception - method: {}, uri: {}",
-        request.getMethod(), request.getRequestURI(), e);
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<Void> handle(DataAccessException e, HttpServletRequest request) {
+        if (e.getMostSpecificCause() instanceof SQLException sql && sql.getErrorCode() == 3819) {
+            log.error("CHECK 제약 위반: {} {}", request.getMethod(), request.getRequestURI(), e);
+        } else {
+            log.error("DB 예외", e);
+        }
+        return ResponseEntity.internalServerError().build();
+    }
 
-    return toResponse(ErrorType.DEFAULT_ERROR);
-  }
+    private ResponseEntity<ApiResponse<?>> toResponse(ErrorType errorType) {
+        return toResponse(errorType, null);
+    }
 
-  private ResponseEntity<ApiResponse<?>> toResponse(ErrorType errorType) {
-    return toResponse(errorType, null);
-  }
-
-  private ResponseEntity<ApiResponse<?>> toResponse(ErrorType errorType, Object data) {
-    return ResponseEntity
-        .status(errorType.getStatusCode())
-        .contentType(MediaType.APPLICATION_JSON)
-        .body(ApiResponse.error(errorType, data));
-  }
+    private ResponseEntity<ApiResponse<?>> toResponse(ErrorType errorType, Object data) {
+        return ResponseEntity
+            .status(errorType.getStatusCode())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(ApiResponse.error(errorType, data));
+    }
 }

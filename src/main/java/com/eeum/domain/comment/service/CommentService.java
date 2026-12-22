@@ -37,8 +37,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 public class CommentService {
 
-    private static final int MAX_RETRIES = 3;
-
     private final CommentRepository commentRepository;
     private final CommentCountRepository commentCountRepository;
     private final PostsRepository postsRepository;
@@ -57,13 +55,17 @@ public class CommentService {
         validatePostAvailableStatus(commentCount, postForValidate);
         validateDuplicateMusic(request, postForValidate);
 
-//        commentCount.increaseOrThrow();
-        commentCountRepository.increase(request.postId());
+        int isIncreased = commentCountRepository.increase(request.postId());
+        if (isIncreased == 0) {
+            throw new AlreadyFinishedPostException("This post reached limit count.");
+        }
         Comment comment = createComment(userPrincipal, request);
         commentRepository.save(comment);
 
         publishPushAlarmEvent(userPrincipal, commentCount, postForValidate);
 
+        commentCount = commentCountRepository.findByPostId(request.postId())
+            .orElseThrow(() -> new IllegalArgumentException("Can't find CommentCount Entity."));
         if (commentCount.hitLimit()) {
             postForValidate.updateIsCompleted();
             TransactionSynchronizationManager.registerSynchronization(
@@ -104,7 +106,7 @@ public class CommentService {
                 .orElseThrow(
                     () -> new IllegalArgumentException("Can not find CommentCount Entity."));
 
-            commentCount.decreaseSafely();
+            commentCountRepository.decrease(commentCount.getPostId());
         });
     }
 

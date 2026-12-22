@@ -1,6 +1,5 @@
 package com.eeum.domain.comment.entity;
 
-import com.eeum.domain.comment.exception.AlreadyFinishedPostException;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -27,19 +26,6 @@ public class CommentCount {
         commentCount.commentCount = count;
         commentCount.commentCountLimit = commentCountLimit;
         return commentCount;
-    }
-
-    public void increaseOrThrow() {
-        if (commentCount >= commentCountLimit) {
-            throw new AlreadyFinishedPostException("comment limit reached.");
-        }
-        this.commentCount += 1;
-    }
-
-    public void decreaseSafely() {
-        if (commentCount > 0) {
-            this.commentCount -= 1;
-        }
     }
 
     public long halfOfLimit() {

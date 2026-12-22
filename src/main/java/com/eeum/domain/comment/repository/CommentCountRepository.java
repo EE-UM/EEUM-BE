@@ -20,7 +20,8 @@ public interface CommentCountRepository extends JpaRepository<CommentCount, Long
     int increase(@Param("postId") Long postId);
 
     @Query(
-        value = "update comment_count set comment_count = comment_count - 1 where post_id = :postId",
+        value = "update comment_count set comment_count = comment_count - 1 "
+            + "where post_id = :postId and comment_count > 0 ",
         nativeQuery = true
     )
     @Modifying
