@@ -27,6 +27,7 @@ import com.eeum.domain.posts.repository.PostsRandomShakeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
 import com.eeum.domain.user.entity.User;
 import com.eeum.domain.user.repository.UserRepository;
+import com.eeum.global.analytics.AnalyticsPublisher;
 import com.eeum.global.securitycore.token.UserPrincipal;
 import java.util.Collections;
 import java.util.List;
@@ -50,6 +51,9 @@ class CommentServiceTest {
 
     @InjectMocks
     private CommentService commentService;
+
+    @Mock
+    private AnalyticsPublisher analyticsPublisher;
 
     @Mock
     private CommentRepository commentRepository;
@@ -116,6 +120,7 @@ class CommentServiceTest {
         assertThat(response.content()).isEqualTo("댓글 내용");
         assertThat(response.nickname()).isEqualTo("닉네임");
         verify(commentRepository).save(any(Comment.class));
+        verify(analyticsPublisher).commentCreated(USER_ID, POST_ID, 2L, true);
     }
 
     @Test

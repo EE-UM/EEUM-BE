@@ -32,6 +32,7 @@ EEUM(이음)은 iOS 음악 공유 커뮤니티를 위한 Spring Boot 4 백엔드
 - **Spring AI 2.0 + Anthropic Claude (Haiku 4.5)** — 스팸 필터 AI 분류 (`ChatClient`)
 - **Apple Music API** — ES256 JWT 개발자 토큰(`AppleMusickit`), `RestClient` + 아웃바운드 rate limit/재시도
 - **Firebase Admin SDK (FCM)** — 푸시 알림 (iOS는 FCM의 APNs 설정으로 전달)
+- **PostHog** — 제품 분석 (서버 `posthog-server`, 공개 웹 `posthog-js` + 세션 리플레이)
 - **Kakao & Apple OIDC + JWT (HS256)** — 무상태 인증
 - **Spring Mail (Gmail SMTP)**, **Discord 웹훅** — 운영 알림
 - **SpringDoc OpenAPI 2.3** — Swagger UI (`/swagger-ui.html`)
@@ -97,7 +98,8 @@ com.eeum/
     │   └── outbound/    #   Apple Music 호출 제한 + Retry-After 기반 재시도
     ├── securitycore/    # SecurityConfig, jwt/, oidc/, token/(@CurrentUser, UserPrincipal)
     ├── aop/auth/        # @RequireLogin AOP
-    ├── infrastructure/  # applemusickit/(ES256 JWT), fcm/(FirebaseConfig)
+    ├── analytics/       # AnalyticsPublisher(이벤트 진입점) → 커밋 후 AnalyticsEventListener → AnalyticsSender(포트)
+    ├── infrastructure/  # applemusickit/(ES256 JWT), fcm/(FirebaseConfig), posthog/(AnalyticsSender 구현)
     ├── dataserializer/  # DataSerializer — Redis 저장용 JSON 직렬화
     ├── logger/          # MdcFilter(traceId), LoggingFilter(요청/응답 로깅)
     └── support/         # ApiResponse<T>, ErrorCode/ErrorType, CoreApiException, ApiControllerAdvice
@@ -153,6 +155,10 @@ com.eeum/
   않음), `WebOidcUserService`가 카카오 `sub`로 `users`를 찾거나 가입 전(`isRegistered=false`) 계정을 만듭니다. 가입 전이면
   `/w/signup`으로 보내고, 돌아갈 경로는 `WebReturnTo`(허용 경로만)로 세션에 둡니다. `/w/*`도 `ForwardedHeaderFilter`·`LoggingFilter`
   본문 제외 대상이며 nginx `/w/` location이 `X-Forwarded-*`를 덮어씁니다.
+- **제품 분석(PostHog)** — 서비스는 `AnalyticsPublisher`에 메서드를 추가해 이벤트를 남기고, 전송은 커밋 이후에만 됩니다. `distinct_id`는
+  `users.id` 문자열(웹·iOS도 같은 값으로 identify), ID 속성도 문자열로 보냅니다. 이메일·닉네임·사연/댓글 본문은 보내지 않습니다. 공개 웹
+  템플릿에 이용자가 쓴 글을 새로 노출하면 `class="ph-mask"`를 붙여 세션 리플레이에서 가려야 합니다 (`static/web/analytics.js`).
+  `posthog.project-token`이 비어 있으면 서버·웹 모두 전송하지 않습니다.
 - **`@CurrentUser`** — 시큐리티 컨텍스트에서 `UserPrincipalInfo` 주입.
 - **`@RequireLogin`** — 메서드 실행 전 인증 강제 (게스트 차단 등).
 - **`ApiResponse<T>`** — 모든 응답의 공통 JSON 래퍼. 예외는 `CoreApiException(ErrorType)`으로 던지고
@@ -182,7 +188,7 @@ com.eeum/
 - **모든 `application*.yml`은 `.gitignore` 대상**이며 시크릿을 포함합니다. 내용을 커밋하거나 출력·공유하지 마세요. 새 설정 키를 추가하면 사용자에게
   dev/prod yml(GitHub Secrets `APPLICATION_DEV_YML` 등)에도 추가해야 한다고 알려주세요.
 - 주요 커스텀 키: `admin.kakao.client-id`, `admin.kakao.client-secret`(관리자·공개 웹 로그인 공용), `admin.allowed-kakao-ids`, `rate-limit.*`, `outbound-rate-limit.*`, `gateway.max-attempts`, `apple-music.*`,
-  `firebase.credentials`, `app.redis-key-prefix`, `discord.*`.
+  `firebase.credentials`, `posthog.project-token`, `posthog.host`, `posthog.session-replay`, `app.redis-key-prefix`, `discord.*`.
 
 ## CI/CD & 인프라
 

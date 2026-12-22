@@ -22,7 +22,7 @@
                 <img class="my-post-art" th:if="${post.artworkUrl}" th:src="${post.artworkUrl}" alt="" loading="lazy">
                 <span class="my-post-art" th:unless="${post.artworkUrl}"></span>
                 <span class="my-post-text">
-                    <span class="my-post-name" th:text="${post.title}">사연 제목</span>
+                    <span class="my-post-name ph-mask" th:text="${post.title}">사연 제목</span>
                     <span class="my-post-meta">
                         <span class="my-post-status" th:classappend="${post.completed} ? 'is-completed'"
                               th:text="${post.completed} ? '완성' : '진행 중'">진행 중</span>

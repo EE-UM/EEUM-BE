@@ -6,6 +6,7 @@ import com.eeum.domain.like.repository.LikeCountRepository;
 import com.eeum.domain.like.repository.LikeRepository;
 import com.eeum.domain.posts.entity.Posts;
 import com.eeum.domain.posts.repository.PostsRepository;
+import com.eeum.global.analytics.AnalyticsPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,9 @@ class LikeServiceTest {
 
     @InjectMocks
     private LikeService likeService;
+
+    @Mock
+    private AnalyticsPublisher analyticsPublisher;
 
     @Mock
     private LikeRepository likeRepository;

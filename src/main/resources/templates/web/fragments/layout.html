@@ -8,6 +8,8 @@
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" th:href="|${base}web/web.css|">
+    <script th:if="${analytics != null}" th:src="|${base}web/analytics.js|" defer
+            th:attr="data-token=${analytics.projectToken},data-host=${analytics.host},data-replay=${analytics.sessionReplay ? 'true' : 'false'},data-user-id=${viewer?.userId}"></script>
 </head>
 <body>
 <header class="topbar" th:fragment="topbar">

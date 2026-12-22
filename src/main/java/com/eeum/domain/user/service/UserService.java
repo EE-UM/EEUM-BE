@@ -15,6 +15,7 @@ import com.eeum.domain.user.dto.response.UpdateProfileResponse;
 import com.eeum.domain.user.entity.Status;
 import com.eeum.domain.user.entity.User;
 import com.eeum.domain.user.repository.UserRepository;
+import com.eeum.global.analytics.AnalyticsPublisher;
 import com.eeum.global.securitycore.jwt.JWTUtil;
 import com.eeum.global.securitycore.oidc.OidcProviderFactory;
 import com.eeum.global.securitycore.oidc.Provider;
@@ -38,6 +39,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final MessageService messageService;
+    private final AnalyticsPublisher analyticsPublisher;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public UpdateProfileResponse updateProfile(Long userId,
@@ -124,6 +126,7 @@ public class UserService {
             throw new IllegalStateException("이미 삭제된 계정입니다.");
         }
 
+        analyticsPublisher.accountClosed(userId);
         user.updateStatus(Status.DELETED);
         user.updateIsRegister(Boolean.FALSE);
     }
@@ -135,7 +138,9 @@ public class UserService {
                 messageService.sendDiscordWebhookMessage(DiscordWebhookResponse.of(
                         MessageFormatter.formatSignUpMessage(deviceId, "GUEST_LOGIN", environment)),
                     DiscordWebhookType.SIGNUP);
-                return userRepository.saveAndFlush(newUser);
+                User savedUser = userRepository.saveAndFlush(newUser);
+                analyticsPublisher.userSignedUp(savedUser.getId(), provider);
+                return savedUser;
             });
     }
 
@@ -159,7 +164,9 @@ public class UserService {
                 }
 
                 User newUser = User.of("", username, email, "USER", provider, providerId, true);
-                return userRepository.saveAndFlush(newUser);
+                User savedUser = userRepository.saveAndFlush(newUser);
+                analyticsPublisher.userSignedUp(savedUser.getId(), provider);
+                return savedUser;
             });
     }
 

@@ -67,6 +67,10 @@
         if (src !== currentSrc) {
             player.src = src;
             currentSrc = src;
+            window.eeumTrack?.("music previewed", {
+                post_id: item?.dataset.postId,
+                source: !item ? "search" : (index === 0 && item.querySelector(".hero .play[data-src]") ? "post" : "comment"),
+            });
         }
         currentItem = item;
         currentIndex = index;
@@ -156,12 +160,18 @@
             }
         }
 
+        const trackView = (item) => window.eeumTrack?.("post viewed", {
+            post_id: item.dataset.postId,
+            position: [...feed.querySelectorAll(".feed-item")].indexOf(item) + 1,
+        });
+
         const activate = (item) => {
             // 마지막 사연에 오면 다음 사연을 미리 붙여 둔다 (한 장 앞서 준비)
             if (isLast(item)) loadNext();
             if (item.classList.contains("is-active")) return;
             feed.querySelectorAll(".feed-item.is-active").forEach((other) => other.classList.remove("is-active"));
             item.classList.add("is-active");
+            trackView(item);
             history.replaceState(null, "", urlOf(item));
             if (item.dataset.title) document.title = `${item.dataset.title} · 이음`;
             if (loginLink) loginLink.setAttribute("href", `${base}w/login?next=/p/${item.dataset.postId}`);
@@ -221,6 +231,7 @@
         };
 
         feed.querySelectorAll(".feed-item").forEach((item) => activeObserver.observe(item));
+        if (firstItem) trackView(firstItem);
         loadNext(); // 첫 사연을 보는 동안 다음 사연을 준비한다
         retry.addEventListener("click", loadNext);
 

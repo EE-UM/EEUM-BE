@@ -6,6 +6,7 @@ import com.eeum.domain.like.entity.LikeCount;
 import com.eeum.domain.like.repository.LikeCountRepository;
 import com.eeum.domain.like.repository.LikeRepository;
 import com.eeum.domain.posts.repository.PostsRepository;
+import com.eeum.global.analytics.AnalyticsPublisher;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class LikeService {
   private final LikeRepository likeRepository;
   private final LikeCountRepository likeCountRepository;
   private final PostsRepository postsRepository;
+  private final AnalyticsPublisher analyticsPublisher;
 
   public LikeResponse read(Long postId, Long userId) {
     return likeRepository.findByPostIdAndUserId(postId, userId)
@@ -51,6 +53,7 @@ public class LikeService {
     if (result == 0) {
       likeCountRepository.save(LikeCount.of(postId, 1L));
     }
+    analyticsPublisher.postLiked(userId, postId);
   }
 
   private static RuntimeException alreadyLiked() {

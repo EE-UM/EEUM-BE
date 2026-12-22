@@ -2,6 +2,7 @@ package com.eeum.domain.web.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.eeum.domain.web.dto.WebAnalytics;
 import com.eeum.domain.web.dto.WebCommentForm;
 import com.eeum.domain.web.dto.WebMusic;
 import com.eeum.domain.web.dto.WebMyPostView;
@@ -80,6 +81,29 @@ class WebTemplateRenderTest {
         assertThat(html).contains("href=\"../w/login?next=/p/1\"");
         assertThat(html).doesNotContain("comment-bar");
         write("post.html", html);
+    }
+
+    @Test
+    void PostHog_토큰이_없으면_분석_스크립트를_내려보내지_않는다() {
+        assertThat(render("web/post", postModel(null, false))).doesNotContain("analytics.js");
+    }
+
+    @Test
+    void PostHog_토큰이_있으면_사용자_ID만_넘기고_이용자가_쓴_글은_가림_대상으로_표시한다() throws IOException {
+        Map<String, Object> model = postModel(viewer(true), false);
+        model.put("analytics", new WebAnalytics("phc_test", "http://localhost:9911", true));
+        model.put("feedFirst", true);
+
+        String html = render("web/post", model);
+
+        assertThat(html).contains("src=\"../web/analytics.js\"", "data-token=\"phc_test\"",
+            "data-replay=\"true\"", "data-user-id=\"7\"");
+        assertThat(html).contains("post-title ph-mask", "post-content ph-mask",
+            "comment-content ph-mask");
+        write("post-analytics.html", html);
+
+        model.put("viewer", null);
+        assertThat(render("web/post", model)).doesNotContain("data-user-id");
     }
 
     @Test
