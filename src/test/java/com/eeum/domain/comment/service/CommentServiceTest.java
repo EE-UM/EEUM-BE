@@ -17,7 +17,7 @@ import com.eeum.domain.comment.event.FirstCommentCreatedEvent;
 import com.eeum.domain.comment.event.HalfCommentReachedEvent;
 import com.eeum.domain.comment.exception.AlreadyFinishedPostException;
 import com.eeum.domain.comment.exception.DuplicateMusicException;
-import com.eeum.domain.comment.producer.CommentProducer;
+import com.eeum.domain.comment.producer.CommentPublisher;
 import com.eeum.domain.comment.repository.CommentCountRepository;
 import com.eeum.domain.comment.repository.CommentRepository;
 import com.eeum.domain.posts.entity.Album;
@@ -64,7 +64,7 @@ class CommentServiceTest {
     private UserRepository userRepository;
 
     @Mock
-    private CommentProducer commentProducer;
+    private CommentPublisher commentPublisher;
 
     @Mock
     private PostsRandomShakeRepository postsRandomShakeRepository;

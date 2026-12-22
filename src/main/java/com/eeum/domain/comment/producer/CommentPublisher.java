@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class CommentProducer {
+public class CommentPublisher {
 
     private static final String CHANNEL = "notification:playlist";
     private final StringRedisTemplate redisTemplate;
