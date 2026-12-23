@@ -1329,3 +1329,14 @@ body.sheet-open {
     background: var(--text);
     color: #FFFFFF;
 }
+
+
+/* ── 눈 내리는 효과 (snow.js) — 본문 위, 상단 바(10)·하단 바(20)·시트(40) 아래 ── */
+.snow {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
