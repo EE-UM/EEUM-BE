@@ -39,3 +39,7 @@ application.yml
 application-local.yml
 application-dev.yml
 application-prod.yml
+
+### Claude Code ###
+CLAUDE.local.md
+.claude/settings.local.json
